@@ -1,14 +1,15 @@
 import * as React from "react";
 import { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
+import { requireAuth } from "@/lib/auth-guard";
 import { db } from "@/lib/db";
 import { StudentHistoryClient } from "./history-client";
 import { AccountStatus, Role } from "@prisma/client";
 import Link from "next/link";
-import { AlertTriangle, UserCheck } from "lucide-react";
+import { AlertTriangle, Lock, UserCheck } from "lucide-react";
 import { getPortalData } from "@/server/queries/portal";
 import { getEquipmentList } from "@/server/queries/equipment";
+import { isChemicalItem } from "@/lib/equipment-utils";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -19,14 +20,14 @@ export const metadata: Metadata = {
 };
 
 export default async function StudentHistoryPage() {
-  const session = await auth();
-
-  if (!session?.user) {
+  let verifiedUser;
+  try {
+    verifiedUser = await requireAuth();
+  } catch {
     redirect("/login");
   }
 
-  // portalData is already memoized in memory by PortalLayout (0ms duplicate cost)
-  const portalData = await getPortalData(session.user.id, session.user.email);
+  const portalData = await getPortalData(verifiedUser.id);
 
   if (!portalData) {
     redirect("/login");
@@ -97,8 +98,32 @@ export default async function StudentHistoryPage() {
     );
   }
 
-  // Fetch cached equipment list and detailed work logs in parallel
-  const [equipment, workLogs] = await Promise.all([
+  if (
+    profile.status === AccountStatus.SUSPENDED ||
+    profile.status === AccountStatus.REJECTED
+  ) {
+    return (
+      <div className="max-w-4xl mx-auto px-4 py-16 text-center space-y-6">
+        <div className="w-16 h-16 rounded-md bg-red-500/10 border border-red-500/20 text-red-500 flex items-center justify-center mx-auto">
+          <Lock className="w-8 h-8" />
+        </div>
+        <div className="space-y-2">
+          <h1 className="text-2xl font-bold font-sans text-[var(--text-primary)]">
+            {profile.status === AccountStatus.REJECTED
+              ? "Registration Declined"
+              : "Access Suspended"}
+          </h1>
+          <p className="text-sm text-[var(--text-secondary)] max-w-md mx-auto">
+            {profile.rejectionReason ||
+              "Your lab logbook privileges are currently restricted. Please contact your supervisor or lab administration."}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  // Fetch cached equipment list (instruments only) and detailed work logs in parallel
+  const [rawEquipment, workLogs] = await Promise.all([
     getEquipmentList(),
     db.experimentLog.findMany({
       where: { studentProfileId: profile.id },
@@ -107,9 +132,14 @@ export default async function StudentHistoryPage() {
         faculty: { include: { user: { select: { name: true } } } },
       },
       orderBy: { dateConducted: "desc" },
+      take: 200,
     }),
   ]);
 
+  const equipment = rawEquipment.filter(
+    (item) =>
+      !isChemicalItem(item.category, item.specifications as Record<string, unknown> | null)
+  );
   const totalHours = workLogs.reduce((sum, log) => sum + log.actualHoursUsed, 0);
 
   return (
@@ -118,7 +148,7 @@ export default async function StudentHistoryPage() {
         initialLogs={workLogs}
         totalHours={Math.round(totalHours * 10) / 10}
         equipmentList={equipment}
-        studentName={session.user.name || portalData.user.name || "Scholar"}
+        studentName={verifiedUser.name || portalData.user.name || "Scholar"}
         studentId={profile.studentId}
         program={profile.program}
         supervisorName={profile.supervisor?.user?.name || profile.supervisorName || "Assigned Faculty"}

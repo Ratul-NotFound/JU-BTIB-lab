@@ -18,7 +18,7 @@ import {
 } from "@/server/queries/settings";
 import { getTeamMembers } from "@/server/queries/team";
 import { MemberCategory } from "@prisma/client";
-import { getOrganizationJsonLd } from "@/lib/seo";
+import { getOrganizationJsonLd, safeJsonLd } from "@/lib/seo";
 import {
   AboutSectionReveal,
   AboutImpactMetrics,
@@ -28,7 +28,7 @@ import {
 } from "./about-interactive";
 
 export const metadata: Metadata = {
-  title: "About the Laboratory & History | BTIB Lab - Jahangirnagar University",
+  title: "About the Laboratory & History",
   description:
     "Explore the history, achievements, founding milestones, and academic mission of the Bioresources Technology and Industrial Biotechnology Laboratory from 2012 to present.",
 };
@@ -71,7 +71,7 @@ export default async function AboutPage() {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(organizationJsonLd) }}
       />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 py-6 sm:py-16 space-y-8 sm:space-y-16">
@@ -234,7 +234,7 @@ export default async function AboutPage() {
         </section>
 
         {/* 5. Core Research Facilities & Infrastructure */}
-        <section className="space-y-3.5 sm:space-y-6">
+        <section id="facilities" className="space-y-3.5 sm:space-y-6 scroll-mt-24">
           <AboutSectionReveal className="space-y-1">
             <h2 className="text-2xl sm:text-3xl lg:text-5xl font-black font-sans tracking-tight text-[var(--text-primary)] leading-tight">
               {facilitiesData.sectionTitle}

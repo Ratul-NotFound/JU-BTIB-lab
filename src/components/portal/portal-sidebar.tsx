@@ -94,7 +94,8 @@ export function PortalSidebar({
   };
 
   const isFaculty = user.role === Role.FACULTY;
-  const isAdmin = user.role === Role.SUPER_ADMIN || user.role === Role.EDITOR;
+  const isSuperAdmin = user.role === Role.SUPER_ADMIN;
+  const isAdmin = isSuperAdmin || user.role === Role.EDITOR;
   const isStudent = !isFaculty && !isAdmin;
 
   const isPending = studentProfile?.status === AccountStatus.PENDING_APPROVAL;
@@ -159,30 +160,39 @@ export function PortalSidebar({
 
     if (isAdmin) {
       return [
-        {
-          title: "Faculty Supervisor Suite",
-          items: [
-            {
-              href: "/faculty",
-              label: "Supervisor Dashboard",
-              icon: LayoutDashboard,
-              exact: true,
-            },
-            {
-              href: "/faculty/students",
-              label: "Supervised Scholars",
-              icon: GraduationCap,
-              badge: stats?.supervisedStudentsCount ? `${stats.supervisedStudentsCount}` : undefined,
-            },
-            {
-              href: "/faculty/activity",
-              label: "Verify & Sign Logs",
-              icon: CheckSquare,
-              badge: stats?.pendingVerificationsCount ? `${stats.pendingVerificationsCount} Pending` : undefined,
-              badgeColor: "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20",
-            },
-          ],
-        },
+        ...(isSuperAdmin
+          ? [
+              {
+                title: "Faculty Supervisor Suite",
+                items: [
+                  {
+                    href: "/faculty",
+                    label: "Supervisor Dashboard",
+                    icon: LayoutDashboard,
+                    exact: true,
+                  },
+                  {
+                    href: "/faculty/students",
+                    label: "Supervised Scholars",
+                    icon: GraduationCap,
+                    badge: stats?.supervisedStudentsCount
+                      ? `${stats.supervisedStudentsCount}`
+                      : undefined,
+                  },
+                  {
+                    href: "/faculty/activity",
+                    label: "Verify & Sign Logs",
+                    icon: CheckSquare,
+                    badge: stats?.pendingVerificationsCount
+                      ? `${stats.pendingVerificationsCount} Pending`
+                      : undefined,
+                    badgeColor:
+                      "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20",
+                  },
+                ],
+              },
+            ]
+          : []),
         {
           title: "Scholar Portal Suite",
           items: [
@@ -254,8 +264,10 @@ export function PortalSidebar({
             href: "/portal/book",
             label: "Book Instrumentation",
             icon: Microscope,
-            badge: isPending ? "Locked" : undefined,
-            badgeColor: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20",
+            badge: isPending || isSuspended ? "Locked" : undefined,
+            badgeColor: isSuspended
+              ? "bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20"
+              : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20",
           },
           {
             href: "/portal/history",
@@ -276,7 +288,7 @@ export function PortalSidebar({
         ],
       },
     ];
-  }, [isFaculty, isAdmin, isPending, stats]);
+  }, [isFaculty, isAdmin, isSuperAdmin, isPending, isSuspended, stats]);
 
   const initials = user.name
     ? user.name
@@ -386,7 +398,7 @@ export function PortalSidebar({
                       {item.badge && (
                         <span
                           className={cn(
-                            "px-1.5 py-0.2 rounded text-[10px] font-mono font-semibold border shrink-0",
+                            "px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold border shrink-0",
                             item.badgeColor || "bg-[var(--surface-raised)] text-[var(--text-muted)] border-[var(--border)]"
                           )}
                         >

@@ -15,6 +15,7 @@ function getCachedGalleryAlbums() {
           },
           activity: true,
         },
+        take: 100,
       });
     },
     ["gallery-albums-list"],
@@ -35,6 +36,7 @@ function getCachedAdminGalleryAlbums() {
             orderBy: { order: "asc" },
           },
         },
+        take: 200,
       });
     },
     ["admin-gallery-albums-list"],
@@ -62,8 +64,8 @@ function getCachedAlbumBySlug(slug: string) {
   const cacheKey = ["gallery-album-by-slug", slug];
   return unstable_cache(
     async () => {
-      return await db.galleryAlbum.findUnique({
-        where: { slug },
+      return await db.galleryAlbum.findFirst({
+        where: { slug, published: true },
         include: {
           images: {
             orderBy: { order: "asc" },

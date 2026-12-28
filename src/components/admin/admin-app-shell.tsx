@@ -89,7 +89,9 @@ export function AdminAppShell({ children }: AdminAppShellProps) {
       <div className="flex-1 flex w-full relative">
         {/* Desktop Fixed Sidebar (Permanently pinned on md+ screens) */}
         <div className="hidden md:block">
-          <AdminSidebar />
+          <React.Suspense fallback={null}>
+            <AdminSidebar />
+          </React.Suspense>
         </div>
 
         {/* Mobile Slide-Over Drawer with Backdrop */}
@@ -109,6 +111,7 @@ export function AdminAppShell({ children }: AdminAppShellProps) {
                 </span>
                 <button
                   type="button"
+                  aria-label="Close navigation menu"
                   onClick={() => setMobileOpen(false)}
                   className="p-1 rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-raised)]"
                 >
@@ -117,7 +120,9 @@ export function AdminAppShell({ children }: AdminAppShellProps) {
               </div>
 
               <div className="flex-1 overflow-hidden">
-                <AdminSidebar onCloseMobile={() => setMobileOpen(false)} isMobileDrawer />
+                <React.Suspense fallback={null}>
+                  <AdminSidebar onCloseMobile={() => setMobileOpen(false)} isMobileDrawer />
+                </React.Suspense>
               </div>
             </div>
           </div>

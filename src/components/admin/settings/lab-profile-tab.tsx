@@ -1,0 +1,334 @@
+"use client";
+
+import * as React from "react";
+import { useRouter } from "next/navigation";
+import { Role } from "@prisma/client";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { useToast } from "@/components/ui/toast";
+import { patchSiteSettings, updateContentBlock } from "@/server/actions/settings";
+import {
+  canEditSiteSettings,
+  getBlockText,
+  type ContentBlockRecord,
+  type SiteSettingsRecord,
+} from "./types";
+import {
+  AdvancedToggle,
+  FieldLabel,
+  SectionBlock,
+  StickySaveBar,
+} from "./primitives";
+
+const KNOWN_BLOCK_KEYS = new Set([
+  "landing.pillars",
+  "landing.sections",
+  "landing.leadership",
+  "innovation.liquid_tree",
+  "research.capabilities",
+  "about.history",
+  "about.mission",
+  "about.vision",
+  "about.achievements.summary",
+  "about.milestones",
+  "about.achievements",
+  "about.facilities",
+  "join.thesis",
+]);
+
+interface ProfileBaseline {
+  labName: string;
+  labShortName: string;
+  departmentName: string;
+  institutionName: string;
+  contactEmail: string;
+  address: string;
+  joinThesis: string;
+  extraBlocks: Record<string, string>;
+}
+
+export function LabProfileTab({
+  settings,
+  blocks,
+  userRole,
+  onDirtyChange,
+}: {
+  settings: SiteSettingsRecord | null;
+  blocks: ContentBlockRecord[];
+  userRole: Role;
+  onDirtyChange?: (dirty: boolean) => void;
+}) {
+  const router = useRouter();
+  const { toast } = useToast();
+  const canEditSettings = canEditSiteSettings(userRole);
+
+  const extraBlockDefs = React.useMemo(
+    () => blocks.filter((b) => !KNOWN_BLOCK_KEYS.has(b.key)),
+    [blocks]
+  );
+
+  const buildBaseline = React.useCallback((): ProfileBaseline => {
+    const extra: Record<string, string> = {};
+    for (const b of extraBlockDefs) {
+      extra[b.key] = getBlockText(blocks, b.key);
+    }
+    return {
+      labName: settings?.labName || "",
+      labShortName: settings?.labShortName || "",
+      departmentName: settings?.departmentName || "",
+      institutionName: settings?.institutionName || "",
+      contactEmail: settings?.contactEmail || "",
+      address: settings?.address || "",
+      joinThesis: getBlockText(blocks, "join.thesis"),
+      extraBlocks: extra,
+    };
+  }, [settings, blocks, extraBlockDefs]);
+
+  const [baseline, setBaseline] = React.useState<ProfileBaseline>(buildBaseline);
+  const [labName, setLabName] = React.useState(baseline.labName);
+  const [labShortName, setLabShortName] = React.useState(baseline.labShortName);
+  const [departmentName, setDepartmentName] = React.useState(baseline.departmentName);
+  const [institutionName, setInstitutionName] = React.useState(baseline.institutionName);
+  const [contactEmail, setContactEmail] = React.useState(baseline.contactEmail);
+  const [address, setAddress] = React.useState(baseline.address);
+  const [joinThesis, setJoinThesis] = React.useState(baseline.joinThesis);
+  const [extraBlocks, setExtraBlocks] = React.useState<Record<string, string>>(
+    baseline.extraBlocks
+  );
+  const [isSaving, setIsSaving] = React.useState(false);
+
+  const identityDirty =
+    canEditSettings &&
+    (labName !== baseline.labName ||
+      labShortName !== baseline.labShortName ||
+      departmentName !== baseline.departmentName ||
+      institutionName !== baseline.institutionName ||
+      contactEmail !== baseline.contactEmail ||
+      address !== baseline.address);
+
+  const joinDirty = joinThesis !== baseline.joinThesis;
+  const extraDirty =
+    JSON.stringify(extraBlocks) !== JSON.stringify(baseline.extraBlocks);
+
+  const isDirty = identityDirty || joinDirty || extraDirty;
+
+  React.useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
+
+  const handleDiscard = () => {
+    setLabName(baseline.labName);
+    setLabShortName(baseline.labShortName);
+    setDepartmentName(baseline.departmentName);
+    setInstitutionName(baseline.institutionName);
+    setContactEmail(baseline.contactEmail);
+    setAddress(baseline.address);
+    setJoinThesis(baseline.joinThesis);
+    setExtraBlocks(baseline.extraBlocks);
+    toast("Unsaved profile changes discarded", "info");
+  };
+
+  const handleSave = async () => {
+    if (identityDirty) {
+      if (labName.trim().length < 2 || labShortName.trim().length < 2) {
+        toast("Lab name and short name are required", "error");
+        return;
+      }
+      if (!contactEmail.includes("@")) {
+        toast("Please enter a valid contact email address", "error");
+        return;
+      }
+      if (address.trim().length < 5) {
+        toast("Please enter a valid postal address", "error");
+        return;
+      }
+    }
+
+    setIsSaving(true);
+    try {
+      const tasks: Promise<unknown>[] = [];
+
+      if (identityDirty && canEditSettings) {
+        tasks.push(
+          patchSiteSettings({
+            labName: labName.trim(),
+            labShortName: labShortName.trim(),
+            departmentName: departmentName.trim(),
+            institutionName: institutionName.trim(),
+            contactEmail: contactEmail.trim(),
+            address: address.trim(),
+          })
+        );
+      }
+
+      if (joinDirty) {
+        tasks.push(
+          updateContentBlock({
+            key: "join.thesis",
+            title: "Join the Lab — Thesis & Research Positions",
+            content: { text: joinThesis },
+          })
+        );
+      }
+
+      if (extraDirty) {
+        for (const def of extraBlockDefs) {
+          if (extraBlocks[def.key] !== baseline.extraBlocks[def.key]) {
+            tasks.push(
+              updateContentBlock({
+                key: def.key,
+                title: def.title,
+                content: { text: extraBlocks[def.key] ?? "" },
+              })
+            );
+          }
+        }
+      }
+
+      await Promise.all(tasks);
+
+      setBaseline({
+        labName: labName.trim(),
+        labShortName: labShortName.trim(),
+        departmentName: departmentName.trim(),
+        institutionName: institutionName.trim(),
+        contactEmail: contactEmail.trim(),
+        address: address.trim(),
+        joinThesis,
+        extraBlocks,
+      });
+      toast("Lab profile settings saved", "success");
+      router.refresh();
+    } catch (err: unknown) {
+      toast(
+        err instanceof Error ? err.message : "Failed to save lab profile settings",
+        "error"
+      );
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6 max-w-4xl">
+      <SectionBlock
+        title="Lab Identity &amp; Contact"
+        description="Official lab name, university department, email, and address shown in the website footer and Contact page."
+        readOnlyReason={!canEditSettings ? "Super Admin Only (View Only)" : undefined}
+      >
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <FieldLabel>Full Laboratory Name</FieldLabel>
+            <Input
+              disabled={!canEditSettings}
+              value={labName}
+              onChange={(e) => setLabName(e.target.value)}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <FieldLabel hint="Displayed in navigation bars and compact headers.">
+                Short Name / Acronym
+              </FieldLabel>
+              <Input
+                disabled={!canEditSettings}
+                value={labShortName}
+                onChange={(e) => setLabShortName(e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <FieldLabel>Public Contact Email</FieldLabel>
+              <Input
+                type="email"
+                disabled={!canEditSettings}
+                value={contactEmail}
+                onChange={(e) => setContactEmail(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <FieldLabel>Department</FieldLabel>
+              <Input
+                disabled={!canEditSettings}
+                value={departmentName}
+                onChange={(e) => setDepartmentName(e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <FieldLabel>University / Institution</FieldLabel>
+              <Input
+                disabled={!canEditSettings}
+                value={institutionName}
+                onChange={(e) => setInstitutionName(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <FieldLabel>Postal Address</FieldLabel>
+            <Input
+              disabled={!canEditSettings}
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+            />
+          </div>
+        </div>
+      </SectionBlock>
+
+      <SectionBlock
+        title="Join the Lab Notice"
+        description="Information for prospective B.Sc., M.Sc., and Ph.D. students interested in joining the lab."
+      >
+        <div className="space-y-1.5">
+          <FieldLabel>Thesis &amp; Research Positions Notice</FieldLabel>
+          <Textarea
+            rows={4}
+            value={joinThesis}
+            onChange={(e) => setJoinThesis(e.target.value)}
+            placeholder="BTIB Lab welcomes highly motivated researchers..."
+          />
+        </div>
+      </SectionBlock>
+
+      {extraBlockDefs.length > 0 && (
+        <SectionBlock
+          title="Additional Custom Text Blocks"
+          description="Extra text blocks stored in the database."
+        >
+          <AdvancedToggle label={`Show ${extraBlockDefs.length} custom text block(s)`}>
+            <div className="space-y-4">
+              {extraBlockDefs.map((b) => (
+                <div key={b.key} className="space-y-1.5">
+                  <FieldLabel>{b.title}</FieldLabel>
+                  <Textarea
+                    rows={3}
+                    value={extraBlocks[b.key] ?? ""}
+                    onChange={(e) =>
+                      setExtraBlocks((prev) => ({
+                        ...prev,
+                        [b.key]: e.target.value,
+                      }))
+                    }
+                  />
+                </div>
+              ))}
+            </div>
+          </AdvancedToggle>
+        </SectionBlock>
+      )}
+
+      <StickySaveBar
+        isDirty={isDirty}
+        isSaving={isSaving}
+        onSave={handleSave}
+        onDiscard={handleDiscard}
+        saveLabel="Save Profile & Contact"
+      />
+    </div>
+  );
+}

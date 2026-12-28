@@ -52,8 +52,15 @@ interface StudentsAdminClientProps {
 export function StudentsAdminClient({ initialStudents }: StudentsAdminClientProps) {
   const router = useRouter();
   const [students, setStudents] = React.useState<StudentRecord[]>(initialStudents);
+
+  React.useEffect(() => {
+    setStudents(initialStudents);
+  }, [initialStudents]);
+
   const [searchQuery, setSearchQuery] = React.useState("");
-  const [statusFilter, setStatusFilter] = React.useState<"ALL" | "PENDING_APPROVAL" | "ACTIVE" | "REJECTED">("ALL");
+  const [statusFilter, setStatusFilter] = React.useState<
+    "ALL" | "PENDING_APPROVAL" | "ACTIVE" | "REJECTED" | "SUSPENDED"
+  >("ALL");
   const [processingId, setProcessingId] = React.useState<string | null>(null);
   const [feedback, setFeedback] = React.useState<{ text: string; type: "success" | "error" } | null>(null);
 
@@ -320,6 +327,7 @@ export function StudentsAdminClient({ initialStudents }: StudentsAdminClientProp
                   {filteredStudents.map((s) => {
                     const isPending = s.status === "PENDING_APPROVAL";
                     const isRejected = s.status === "REJECTED";
+                    const isSuspended = s.status === "SUSPENDED";
 
                     return (
                       <tr key={s.id} className="hover:bg-[var(--surface-raised)]/30 transition-colors">
@@ -356,9 +364,14 @@ export function StudentsAdminClient({ initialStudents }: StudentsAdminClientProp
                               PENDING
                             </span>
                           )}
-                          {!isPending && !isRejected && (
+                          {!isPending && !isRejected && !isSuspended && (
                             <span className="px-2.5 py-1 rounded text-[10px] font-mono font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                               ACTIVE
+                            </span>
+                          )}
+                          {isSuspended && (
+                            <span className="px-2.5 py-1 rounded text-[10px] font-mono font-semibold bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20">
+                              SUSPENDED
                             </span>
                           )}
                           {isRejected && (

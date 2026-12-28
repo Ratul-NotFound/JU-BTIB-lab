@@ -13,6 +13,7 @@ import { LabIntroSection } from "@/components/site/lab-intro-section";
 import { ResearchPillars } from "@/components/site/research-pillars";
 import { FeaturedProjectsSection } from "@/components/site/featured-projects-section";
 import { ShortGallerySection } from "@/components/site/short-gallery-section";
+import { getOrganizationJsonLd, safeJsonLd } from "@/lib/seo";
 
 export const revalidate = 60;
 
@@ -35,8 +36,14 @@ export default async function HomePage() {
     getHomepageSections(),
   ]);
 
+  const organizationJsonLd = getOrganizationJsonLd();
+
   return (
     <div className="w-full flex flex-col">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(organizationJsonLd) }}
+      />
       {/* Hero: Clean fullscreen with full name of the lab in the middle */}
       <FullscreenHero
         heroHeading={settings?.heroHeading}

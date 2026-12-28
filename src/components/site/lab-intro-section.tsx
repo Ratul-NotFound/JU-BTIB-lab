@@ -121,7 +121,7 @@ export function LabIntroSection({ data }: LabIntroSectionProps) {
                 <div className="space-y-2 sm:space-y-3.5">
                   {/* Optional Picture Thumbnail Header */}
                   {pillar.image ? (
-                    <div className="relative w-full h-32 sm:h-40 -mt-3 -mx-3 sm:-mt-6 sm:-mx-6 mb-2.5 sm:mb-4 overflow-hidden bg-slate-950/80">
+                    <div className="relative w-auto h-32 sm:h-40 -mt-3 -mx-3 sm:-mt-6 sm:-mx-6 mb-2.5 sm:mb-4 overflow-hidden bg-slate-950/80">
                       <Image
                         src={pillar.image}
                         alt={pillar.imageAlt || pillar.title}

@@ -1,26 +1,85 @@
 import { NextResponse } from "next/server";
 import { promises as fs } from "fs";
 import path from "path";
+import crypto from "crypto";
 import sharp from "sharp";
 import { v2 as cloudinary, UploadApiResponse } from "cloudinary";
 import { db } from "@/lib/db";
-import { requireRole } from "@/lib/auth-guard";
+import { AuthError, requireRole } from "@/lib/auth-guard";
 import { Role } from "@prisma/client";
-import { isSupabaseStorageConfigured, uploadToSupabaseStorage } from "@/lib/supabase";
+import {
+  deleteFromSupabaseStorage,
+  isSupabaseStorageConfigured,
+  uploadToSupabaseStorage,
+} from "@/lib/supabase";
+import { verifyRequestOrigin } from "@/lib/csrf";
 
 export const dynamic = "force-dynamic";
 
-// Maximum allowed input file size before compression: 25 MB
-const MAX_RAW_FILE_SIZE = 25 * 1024 * 1024;
+// Maximum allowed raw upload size: 12 MB
+const MAX_RAW_FILE_SIZE = 12 * 1024 * 1024;
 
-// Configure Cloudinary only if real non-placeholder credentials exist in environment
+// Strict allowlist of upload folders (prevents root writes or path traversal)
+const ALLOWED_FOLDERS = new Set([
+  "activities",
+  "blog",
+  "equipment",
+  "gallery",
+  "instruments",
+  "notices",
+  "projects",
+  "research",
+  "research-areas",
+  "settings",
+  "team",
+]);
+
+/**
+ * Inspects file magic bytes to allow only raster image formats (JPEG, PNG, WebP, GIF, AVIF/HEIF).
+ * Blocks SVG, HTML, PDF, and arbitrary binary payloads before invoking Sharp/libvips.
+ */
+function hasAllowedImageMagicBytes(buf: Buffer): boolean {
+  if (buf.length < 12) return false;
+  // JPEG: FF D8 FF
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return true;
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    buf[0] === 0x89 &&
+    buf[1] === 0x50 &&
+    buf[2] === 0x4e &&
+    buf[3] === 0x47 &&
+    buf[4] === 0x0d &&
+    buf[5] === 0x0a &&
+    buf[6] === 0x1a &&
+    buf[7] === 0x0a
+  ) {
+    return true;
+  }
+  // GIF: GIF87a or GIF89a
+  const head6 = buf.subarray(0, 6).toString("ascii");
+  if (head6 === "GIF87a" || head6 === "GIF89a") return true;
+  // WebP: RIFF....WEBP
+  if (
+    buf.subarray(0, 4).toString("ascii") === "RIFF" &&
+    buf.subarray(8, 12).toString("ascii") === "WEBP"
+  ) {
+    return true;
+  }
+  // AVIF / HEIF ISO BMFF: ....ftyp(avif|avis|heic|heix|mif1)
+  if (buf.subarray(4, 8).toString("ascii") === "ftyp") {
+    const brand = buf.subarray(8, 12).toString("ascii");
+    if (["avif", "avis", "heic", "heix", "mif1"].includes(brand)) return true;
+  }
+  return false;
+}
+
 const hasCloudinary = Boolean(
   process.env.CLOUDINARY_CLOUD_NAME &&
-  process.env.CLOUDINARY_API_KEY &&
-  process.env.CLOUDINARY_API_SECRET &&
-  !process.env.CLOUDINARY_API_KEY.includes("your-") &&
-  !process.env.CLOUDINARY_CLOUD_NAME.includes("your-") &&
-  !process.env.CLOUDINARY_API_SECRET.includes("your-")
+    process.env.CLOUDINARY_API_KEY &&
+    process.env.CLOUDINARY_API_SECRET &&
+    !process.env.CLOUDINARY_API_KEY.includes("your-") &&
+    !process.env.CLOUDINARY_CLOUD_NAME.includes("your-") &&
+    !process.env.CLOUDINARY_API_SECRET.includes("your-")
 );
 
 if (hasCloudinary) {
@@ -32,9 +91,6 @@ if (hasCloudinary) {
   });
 }
 
-/**
- * Upload a buffer to Cloudinary using upload_stream
- */
 async function uploadToCloudinary(
   buffer: Buffer,
   folder: string,
@@ -63,48 +119,74 @@ async function uploadToCloudinary(
 
 export async function POST(req: Request) {
   try {
+    if (!verifyRequestOrigin(req)) {
+      return NextResponse.json({ message: "Forbidden cross-origin request" }, { status: 403 });
+    }
+
     const user = await requireRole([Role.SUPER_ADMIN, Role.EDITOR]);
+
+    const contentLengthHeader = req.headers.get("content-length");
+    if (contentLengthHeader) {
+      const contentLength = Number(contentLengthHeader);
+      if (Number.isFinite(contentLength) && contentLength > MAX_RAW_FILE_SIZE + 1024 * 1024) {
+        return NextResponse.json(
+          { message: "Upload payload exceeds maximum allowed size (12MB)." },
+          { status: 413 }
+        );
+      }
+    }
 
     const formData = await req.formData();
     const file = formData.get("file") as File | null;
-    const folder = (formData.get("folder") as string) || "activities";
-    const customAlt = (formData.get("alt") as string) || "";
+    const rawFolder = ((formData.get("folder") as string) || "activities").toLowerCase().trim();
+    const customAlt = ((formData.get("alt") as string) || "").trim().slice(0, 300);
 
     if (!file) {
       return NextResponse.json({ message: "No file provided" }, { status: 400 });
     }
 
-    if (file.size > MAX_RAW_FILE_SIZE) {
+    if (file.size === 0 || file.size > MAX_RAW_FILE_SIZE) {
       return NextResponse.json(
-        { message: "File exceeds 25MB raw limit. Please choose a smaller file." },
+        { message: "File must be non-empty and under 12MB." },
         { status: 400 }
       );
     }
 
     const bytes = await file.arrayBuffer();
     const inputBuffer = Buffer.from(bytes);
+
+    if (!hasAllowedImageMagicBytes(inputBuffer)) {
+      return NextResponse.json(
+        {
+          message:
+            "Unsupported image format. Please upload a valid JPEG, PNG, WebP, GIF, or AVIF image.",
+        },
+        { status: 400 }
+      );
+    }
+
     const originalSizeKb = Math.round(inputBuffer.length / 1024);
 
-    // Sanitize folder name
-    const sanitizedFolder = folder.replace(/[^a-z0-9_-]/gi, "");
+    // Enforce strict folder allowlist
+    const cleanedFolder = rawFolder.replace(/[^a-z0-9_-]/g, "");
+    const sanitizedFolder = ALLOWED_FOLDERS.has(cleanedFolder) ? cleanedFolder : "activities";
 
-    // Generate clean safe identifier
-    const timestamp = Date.now();
-    const randomSuffix = Math.random().toString(36).substring(2, 8);
+    const uniqueSuffix = crypto.randomUUID().slice(0, 12);
     const safeBaseName = file.name
       .replace(/\.[^/.]+$/, "")
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .slice(0, 40)
       .replace(/^-|-$/g, "");
-    
-    const outputFilename = `${safeBaseName || "img"}-${timestamp}-${randomSuffix}`;
 
-    // Compress & Optimize Image using Sharp:
-    // 1. Max dimensions 1800x1400 (scale down if larger, preserve aspect ratio)
-    // 2. Convert to WebP with balanced 82% quality (typically 50 KB - 180 KB)
-    // 3. Auto-orient based on EXIF
-    const sharpInstance = sharp(inputBuffer)
+    const outputFilename = `${safeBaseName || "img"}-${Date.now()}-${uniqueSuffix}`;
+
+    // Cap pixel count to prevent decompression bomb OOM attacks
+    const sharpInstance = sharp(inputBuffer, {
+      limitInputPixels: 25_000_000,
+      sequentialRead: true,
+      animated: false,
+    })
       .rotate()
       .resize({
         width: 1800,
@@ -121,26 +203,29 @@ export async function POST(req: Request) {
     const metadata = await sharp(compressedBuffer).metadata();
     const compressedSizeKb = Math.round(compressedBuffer.length / 1024);
     let publicUrl = "";
-    let cloudPublicId = `storage_${randomSuffix}`;
-    let storageProvider = "local";
+    let cloudPublicId = `local_${sanitizedFolder}_${outputFilename}`;
+    let storageProvider: "supabase" | "cloudinary" | "local" = "local";
+    let localFilePath: string | null = null;
 
-    // 1. Priority: Supabase Storage (500 MB fast CDN storage)
     if (isSupabaseStorageConfigured()) {
       try {
         const storagePath = `${sanitizedFolder}/${outputFilename}.webp`;
-        const supabaseRes = await uploadToSupabaseStorage(compressedBuffer, storagePath, "image/webp");
+        const supabaseRes = await uploadToSupabaseStorage(
+          compressedBuffer,
+          storagePath,
+          "image/webp"
+        );
         publicUrl = supabaseRes.publicUrl;
         cloudPublicId = `supabase_${supabaseRes.path}`;
         storageProvider = "supabase";
       } catch (supabaseErr) {
         console.error("Supabase storage upload failed, checking fallbacks:", supabaseErr);
-        if (!hasCloudinary) {
+        if (!hasCloudinary && process.env.NODE_ENV === "production") {
           throw supabaseErr;
         }
       }
     }
 
-    // 2. Fallback to Cloudinary if Supabase is not configured or failed
     if (!publicUrl && hasCloudinary) {
       const cloudRes = await uploadToCloudinary(compressedBuffer, sanitizedFolder, outputFilename);
       publicUrl = cloudRes.secure_url;
@@ -148,13 +233,12 @@ export async function POST(req: Request) {
       storageProvider = "cloudinary";
     }
 
-    // 3. Fallback to local storage (for local dev environments)
     if (!publicUrl) {
       try {
         const uploadDir = path.join(process.cwd(), "public", "uploads", sanitizedFolder);
         await fs.mkdir(uploadDir, { recursive: true });
-        const outputPath = path.join(uploadDir, `${outputFilename}.webp`);
-        await fs.writeFile(outputPath, compressedBuffer);
+        localFilePath = path.join(uploadDir, `${outputFilename}.webp`);
+        await fs.writeFile(localFilePath, compressedBuffer);
         publicUrl = `/uploads/${sanitizedFolder}/${outputFilename}.webp`;
         storageProvider = "local";
       } catch (fsErr) {
@@ -162,14 +246,14 @@ export async function POST(req: Request) {
         return NextResponse.json(
           {
             message:
-              "Storage error: Could not persist uploaded file. Please configure SUPABASE_SERVICE_ROLE_KEY or CLOUDINARY credentials in environment variables.",
+              "Storage error: Could not persist uploaded file. Please configure Supabase Storage or Cloudinary credentials.",
           },
           { status: 500 }
         );
       }
     }
 
-    // Index in Media database for audit and media management
+    // Record upload in Media DB; roll back uploaded storage blob if DB insert fails
     try {
       const media = await db.media.create({
         data: {
@@ -179,7 +263,8 @@ export async function POST(req: Request) {
           height: metadata.height || 800,
           format: "webp",
           bytes: compressedBuffer.length,
-          alt: customAlt || file.name.replace(/\.[^/.]+$/, ""),
+          alt: customAlt || file.name.replace(/\.[^/.]+$/, "").slice(0, 200) || "Lab asset",
+          folder: sanitizedFolder,
         },
       });
 
@@ -194,14 +279,29 @@ export async function POST(req: Request) {
           details: {
             url: publicUrl,
             storage: storageProvider,
+            folder: sanitizedFolder,
             sizeKb: compressedSizeKb,
             originalSizeKb,
-            compressionRatio: `${Math.round((1 - compressedSizeKb / originalSizeKb) * 100)}%`,
+            compressionRatio:
+              originalSizeKb > 0
+                ? `${Math.round((1 - compressedSizeKb / originalSizeKb) * 100)}%`
+                : "0%",
           },
         },
       });
     } catch (dbErr) {
-      console.warn("Could not record media upload in DB audit, but file was saved:", dbErr);
+      console.error("Failed to persist media record, rolling back uploaded blob:", dbErr);
+      if (storageProvider === "supabase") {
+        await deleteFromSupabaseStorage(publicUrl).catch(() => {});
+      } else if (storageProvider === "cloudinary" && hasCloudinary) {
+        await cloudinary.uploader.destroy(cloudPublicId).catch(() => {});
+      } else if (storageProvider === "local" && localFilePath) {
+        await fs.unlink(localFilePath).catch(() => {});
+      }
+      return NextResponse.json(
+        { message: "Could not register uploaded media in database. Please try again." },
+        { status: 500 }
+      );
     }
 
     return NextResponse.json({
@@ -210,16 +310,20 @@ export async function POST(req: Request) {
       filename: `${outputFilename}.webp`,
       sizeKb: compressedSizeKb,
       originalSizeKb,
-      savedPercent: originalSizeKb > 0 ? Math.round((1 - compressedSizeKb / originalSizeKb) * 100) : 0,
+      savedPercent:
+        originalSizeKb > 0 ? Math.round((1 - compressedSizeKb / originalSizeKb) * 100) : 0,
       width: metadata.width,
       height: metadata.height,
       format: "webp",
       storage: storageProvider,
     });
   } catch (error: unknown) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ message: error.message }, { status: error.statusCode });
+    }
     console.error("Direct image upload error:", error);
     return NextResponse.json(
-      { message: error instanceof Error ? error.message : "Image upload and compression failed" },
+      { message: "Image upload and optimization failed." },
       { status: 500 }
     );
   }

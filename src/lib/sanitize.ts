@@ -1,9 +1,21 @@
 import sanitizeHtml from "sanitize-html";
 
+// Prevent UI-redressing overlay classes from being injected via rich-text HTML
+const DISALLOWED_CLASS_PATTERN = /^(fixed|absolute|sticky|inset-|z-|top-|bottom-|left-|right-)/;
+
+function filterSafeClasses(classAttr?: string): string | undefined {
+  if (!classAttr) return undefined;
+  const safe = classAttr
+    .split(/\s+/)
+    .filter((token) => token && !DISALLOWED_CLASS_PATTERN.test(token))
+    .join(" ");
+  return safe || undefined;
+}
+
 /**
  * Robust, XSS-proof HTML sanitizer for user and administrative rich-text fields.
  * Strips script tags, unsafe protocols (javascript:, data:), event handlers (onload, onerror),
- * and disallows malicious embedded active content while preserving academic and editorial formatting.
+ * and UI-redressing overlay classes while preserving academic and editorial formatting.
  */
 export function sanitizeRichHtml(rawHtml?: string | null): string {
   if (!rawHtml || typeof rawHtml !== "string") {
@@ -40,7 +52,7 @@ export function sanitizeRichHtml(rawHtml?: string | null): string {
     allowedAttributes: {
       ...sanitizeHtml.defaults.allowedAttributes,
       img: ["src", "alt", "title", "width", "height", "class", "loading"],
-      a: ["href", "name", "target", "rel", "class", "title"],
+      a: ["href", "target", "rel", "class", "title"],
       span: ["class"],
       div: ["class"],
       code: ["class"],
@@ -55,17 +67,23 @@ export function sanitizeRichHtml(rawHtml?: string | null): string {
     },
     transformTags: {
       a: (tagName, attribs) => {
-        // Enforce rel="noopener noreferrer" on external links to prevent tabnabbing
-        if (attribs.target === "_blank") {
-          return {
-            tagName,
-            attribs: {
-              ...attribs,
-              rel: "noopener noreferrer",
-            },
-          };
+        const next: sanitizeHtml.Attributes = { ...attribs };
+        const safeClass = filterSafeClasses(next.class);
+        if (safeClass) next.class = safeClass;
+        else delete next.class;
+
+        if (next.target === "_blank") {
+          next.rel = "noopener noreferrer";
         }
-        return { tagName, attribs };
+        return { tagName, attribs: next };
+      },
+      "*": (tagName, attribs) => {
+        if (!attribs.class) return { tagName, attribs };
+        const next: sanitizeHtml.Attributes = { ...attribs };
+        const safeClass = filterSafeClasses(next.class);
+        if (safeClass) next.class = safeClass;
+        else delete next.class;
+        return { tagName, attribs: next };
       },
     },
   });

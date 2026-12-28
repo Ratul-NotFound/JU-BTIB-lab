@@ -13,17 +13,28 @@ function getCachedTeamMembers(category?: MemberCategory) {
         where.category = category;
       }
 
+      // Slim nested projections avoid over-fetching multi-KB bodyHtml/abstract/bibtex blobs on list pages
       return await db.teamMember.findMany({
         where,
         orderBy: [{ order: "asc" }, { joinYear: "asc" }],
+        take: 250,
         include: {
           projects: {
+            where: { project: { published: true } },
             include: {
               project: {
-                include: {
+                select: {
+                  id: true,
+                  slug: true,
+                  title: true,
+                  status: true,
+                  startYear: true,
+                  endYear: true,
                   areas: {
                     include: {
-                      researchArea: true,
+                      researchArea: {
+                        select: { id: true, slug: true, title: true },
+                      },
                     },
                   },
                 },
@@ -31,12 +42,21 @@ function getCachedTeamMembers(category?: MemberCategory) {
             },
           },
           publications: {
+            where: { publication: { published: true } },
             include: {
               publication: {
-                include: {
+                select: {
+                  id: true,
+                  title: true,
+                  venue: true,
+                  year: true,
+                  type: true,
+                  doi: true,
                   areas: {
                     include: {
-                      researchArea: true,
+                      researchArea: {
+                        select: { id: true, slug: true, title: true },
+                      },
                     },
                   },
                 },
@@ -65,30 +85,19 @@ function getCachedAdminTeamMembers(category?: MemberCategory) {
       return await db.teamMember.findMany({
         where,
         orderBy: [{ order: "asc" }, { joinYear: "asc" }],
+        take: 300,
         include: {
           projects: {
             include: {
               project: {
-                include: {
-                  areas: {
-                    include: {
-                      researchArea: true,
-                    },
-                  },
-                },
+                select: { id: true, slug: true, title: true },
               },
             },
           },
           publications: {
             include: {
               publication: {
-                include: {
-                  areas: {
-                    include: {
-                      researchArea: true,
-                    },
-                  },
-                },
+                select: { id: true, title: true, year: true },
               },
             },
           },
@@ -123,16 +132,20 @@ function getCachedTeamMemberBySlug(slug: string) {
   const cacheKey = ["team-member-by-slug", slug];
   return unstable_cache(
     async () => {
-      return await db.teamMember.findUnique({
-        where: { slug },
+      return await db.teamMember.findFirst({
+        where: { slug, published: true },
         include: {
           projects: {
+            where: { project: { published: true } },
             include: {
               project: {
                 include: {
                   areas: {
+                    where: { researchArea: { published: true } },
                     include: {
-                      researchArea: true,
+                      researchArea: {
+                        select: { id: true, slug: true, title: true },
+                      },
                     },
                   },
                 },
@@ -140,12 +153,16 @@ function getCachedTeamMemberBySlug(slug: string) {
             },
           },
           publications: {
+            where: { publication: { published: true } },
             include: {
               publication: {
                 include: {
                   areas: {
+                    where: { researchArea: { published: true } },
                     include: {
-                      researchArea: true,
+                      researchArea: {
+                        select: { id: true, slug: true, title: true },
+                      },
                     },
                   },
                 },

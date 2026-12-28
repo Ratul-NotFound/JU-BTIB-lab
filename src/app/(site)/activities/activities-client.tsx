@@ -89,7 +89,7 @@ const TYPE_DEFAULT_IMAGES: Record<ActivityType, string> = {
   CONFERENCE: "/images/facilities/cleanroom-pilot.jpg",
   VISIT: "/images/hero-lab.jpg",
   WORKSHOP: "/images/fermentation.jpg",
-  TRAINING: "/images/facilities/hplc.jpg",
+  TRAINING: "/images/instruments/hplc.jpg",
   SEMINAR: "/images/domains/bioprocess-eng.jpg",
 };
 

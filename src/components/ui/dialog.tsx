@@ -4,6 +4,9 @@ import * as React from "react";
 import { X } from "lucide-react";
 import { clsx } from "clsx";
 
+// Global stack of currently open dialog IDs so Escape closes ONLY the topmost nested modal
+const openDialogStack: string[] = [];
+
 export interface DialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -38,15 +41,39 @@ export function Dialog({
   className,
   contentClassName,
 }: DialogProps) {
+  const dialogId = React.useId();
+  const titleId = `${dialogId}-title`;
+  const descId = `${dialogId}-desc`;
+
   React.useEffect(() => {
+    if (!open) return;
+
+    openDialogStack.push(dialogId);
+    const prevOverflow = document.body.style.overflow;
+    if (openDialogStack.length === 1) {
+      document.body.style.overflow = "hidden";
+    }
+
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape" && open) {
+      if (
+        event.key === "Escape" &&
+        openDialogStack[openDialogStack.length - 1] === dialogId
+      ) {
+        event.stopPropagation();
         onOpenChange(false);
       }
     }
+
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [open, onOpenChange]);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      const idx = openDialogStack.lastIndexOf(dialogId);
+      if (idx !== -1) openDialogStack.splice(idx, 1);
+      if (openDialogStack.length === 0) {
+        document.body.style.overflow = prevOverflow;
+      }
+    };
+  }, [open, onOpenChange, dialogId]);
 
   if (!open) return null;
 
@@ -55,6 +82,8 @@ export function Dialog({
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6"
       role="dialog"
       aria-modal="true"
+      aria-labelledby={titleId}
+      aria-describedby={description ? descId : undefined}
     >
       {/* Backdrop */}
       <div
@@ -65,18 +94,24 @@ export function Dialog({
       {/* Dialog Window */}
       <div
         className={clsx(
-          "relative z-10 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6 shadow-2xl animate-in fade-in-0 zoom-in-95 max-h-[90vh] flex flex-col overflow-hidden",
+          "relative z-10 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6 shadow-2xl animate-in fade-in-0 zoom-in-95 max-h-[90dvh] flex flex-col overflow-hidden",
           SIZE_CLASSES[size || "lg"],
           className
         )}
       >
         <div className="flex items-center justify-between pb-3 sm:pb-4 border-b border-[var(--border)] shrink-0">
           <div>
-            <h2 className="text-base sm:text-lg font-bold font-sans text-[var(--text-primary)]">
+            <h2
+              id={titleId}
+              className="text-base sm:text-lg font-bold font-sans text-[var(--text-primary)]"
+            >
               {title}
             </h2>
             {description && (
-              <p className="text-xs text-[var(--text-muted)] mt-0.5 sm:mt-1 font-light">
+              <p
+                id={descId}
+                className="text-xs text-[var(--text-muted)] mt-0.5 sm:mt-1 font-light"
+              >
                 {description}
               </p>
             )}

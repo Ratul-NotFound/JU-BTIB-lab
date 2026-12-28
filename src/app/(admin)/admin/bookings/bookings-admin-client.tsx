@@ -106,6 +106,15 @@ export function BookingsAdminClient({ initialFloor, initialBookings }: BookingsA
   const router = useRouter();
   const [floorSessions, setFloorSessions] = React.useState<FloorSession[]>(initialFloor);
   const [bookings, setBookings] = React.useState<BookingRecord[]>(initialBookings);
+
+  React.useEffect(() => {
+    setFloorSessions(initialFloor);
+  }, [initialFloor]);
+
+  React.useEffect(() => {
+    setBookings(initialBookings);
+  }, [initialBookings]);
+
   const [searchQuery, setSearchQuery] = React.useState("");
   const [activeFilter, setActiveFilter] = React.useState<
     "ALL" | "LIVE" | "AWAITING_LOG" | "LOGGED" | "CANCELLED"
@@ -114,7 +123,11 @@ export function BookingsAdminClient({ initialFloor, initialBookings }: BookingsA
   const [feedback, setFeedback] = React.useState<{ text: string; type: "success" | "error" } | null>(null);
   const [selectedDossierBooking, setSelectedDossierBooking] = React.useState<BookingRecord | null>(null);
 
-  const now = React.useMemo(() => new Date(), []);
+  const [now, setNow] = React.useState(() => new Date());
+  React.useEffect(() => {
+    const interval = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(interval);
+  }, []);
 
   const handleCancelBooking = async (id: string) => {
     if (!window.confirm("Are you sure you want to cancel this equipment reservation?")) {
@@ -403,7 +416,7 @@ export function BookingsAdminClient({ initialFloor, initialBookings }: BookingsA
               >
                 <span>Awaiting Log</span>
                 {awaitingLogBookings.length > 0 && (
-                  <span className="px-1.5 py-0.2 rounded-full bg-amber-500 text-white text-[9px] font-bold">
+                  <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[9px] font-bold">
                     {awaitingLogBookings.length}
                   </span>
                 )}
@@ -627,7 +640,7 @@ export function BookingsAdminClient({ initialFloor, initialBookings }: BookingsA
                               <span>Dossier</span>
                             </Button>
 
-                            {!isCancelled && (
+                            {!isCancelled && b.status !== "COMPLETED" && (
                               <Button
                                 size="sm"
                                 variant="outline"
@@ -635,6 +648,7 @@ export function BookingsAdminClient({ initialFloor, initialBookings }: BookingsA
                                 disabled={cancellingId === b.id}
                                 className="text-[11px] h-7 px-2 rounded-md text-red-600 border-red-500/20 hover:bg-red-500/10"
                                 title="Cancel booking"
+                                aria-label="Cancel booking"
                               >
                                 <XCircle className="w-3.5 h-3.5" />
                               </Button>

@@ -46,6 +46,15 @@ export function GalleryAdminClient({ initialAlbums }: { initialAlbums: GalleryAl
     initialAlbums[0] || null
   );
 
+  // Sync local albums and selected album whenever router.refresh() delivers updated props
+  React.useEffect(() => {
+    setAlbums(initialAlbums);
+    setSelectedAlbum((prev) => {
+      if (!prev) return initialAlbums[0] || null;
+      return initialAlbums.find((a) => a.id === prev.id) || initialAlbums[0] || null;
+    });
+  }, [initialAlbums]);
+
   // Album Modal
   const [albumModalOpen, setAlbumModalOpen] = React.useState(false);
   const [editingAlbum, setEditingAlbum] = React.useState<GalleryAlbumRecord | null>(null);

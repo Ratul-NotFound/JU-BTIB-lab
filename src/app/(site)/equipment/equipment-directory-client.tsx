@@ -17,7 +17,7 @@ import {
   LayoutGrid,
 } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
-import { isChemicalItem } from "@/app/(admin)/admin/equipment/equipment-client";
+import { isChemicalItem } from "@/lib/equipment-utils";
 
 export interface PublicEquipmentItem {
   id: string;

@@ -3,6 +3,7 @@
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   checkSlotAvailabilityAction,
   autoBookEquipmentAction,
@@ -29,13 +30,19 @@ interface EquipmentOption {
   imageUrl?: string | null;
 }
 
-export function BookEquipmentClient({ equipmentList }: { equipmentList: EquipmentOption[] }) {
+function getLocalDateIso(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
 
+export function BookEquipmentClient({ equipmentList }: { equipmentList: EquipmentOption[] }) {
+  const router = useRouter();
+  const [checkNonce, setCheckNonce] = React.useState(0);
   const [selectedEquipmentId, setSelectedEquipmentId] = React.useState(equipmentList[0]?.id || "");
-  const [bookingDate, setBookingDate] = React.useState(() => {
-    const today = new Date();
-    return today.toISOString().split("T")[0];
-  });
+  const [bookingDate, setBookingDate] = React.useState(() => getLocalDateIso());
   const [startTimeStr, setStartTimeStr] = React.useState("10:00");
   const [endTimeStr, setEndTimeStr] = React.useState("13:00");
   const [purpose, setPurpose] = React.useState("");
@@ -77,8 +84,15 @@ export function BookEquipmentClient({ equipmentList }: { equipmentList: Equipmen
     const timer = setTimeout(async () => {
       setChecking(true);
       try {
-        const startIso = `${bookingDate}T${startTimeStr}:00`;
-        const endIso = `${bookingDate}T${endTimeStr}:00`;
+        const startDate = new Date(`${bookingDate}T${startTimeStr}:00`);
+        const endDate = new Date(`${bookingDate}T${endTimeStr}:00`);
+        if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
+          setAvailabilityState({ checked: true, available: false, conflictMsg: "Invalid date or time selected." });
+          return;
+        }
+        // Always transmit explicit UTC ISO timestamps matching submission (fixes UTC+6 timezone split)
+        const startIso = startDate.toISOString();
+        const endIso = endDate.toISOString();
 
         const res = await checkSlotAvailabilityAction(selectedEquipmentId, startIso, endIso);
 
@@ -106,7 +120,7 @@ export function BookEquipmentClient({ equipmentList }: { equipmentList: Equipmen
       isMounted = false;
       clearTimeout(timer);
     };
-  }, [selectedEquipmentId, bookingDate, startTimeStr, endTimeStr]);
+  }, [selectedEquipmentId, bookingDate, startTimeStr, endTimeStr, checkNonce]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -128,6 +142,7 @@ export function BookEquipmentClient({ equipmentList }: { equipmentList: Equipmen
         setError(res.error || "Failed to reserve slot.");
       } else {
         setConfirmedBooking(true);
+        router.refresh();
       }
     } catch {
       setError("An unexpected error occurred while locking your reservation.");
@@ -202,6 +217,7 @@ export function BookEquipmentClient({ equipmentList }: { equipmentList: Equipmen
               setSamples("");
               setPlannedConditions("");
               setWasteNotes("");
+              setCheckNonce((n) => n + 1);
             }}
             className="w-full sm:w-auto px-5 py-3 rounded-md bg-[var(--surface-raised)] hover:bg-[var(--surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] text-xs font-semibold border border-[var(--border)] transition-all"
           >
@@ -298,7 +314,7 @@ export function BookEquipmentClient({ equipmentList }: { equipmentList: Equipmen
             <Input
               type="date"
               required
-              min={new Date().toISOString().split("T")[0]}
+              min={getLocalDateIso()}
               value={bookingDate}
               onChange={(e) => setBookingDate(e.target.value)}
               disabled={submitting}
@@ -423,7 +439,13 @@ export function BookEquipmentClient({ equipmentList }: { equipmentList: Equipmen
 
       <Button
         type="submit"
-        disabled={submitting || (availabilityState.checked && !availabilityState.available)}
+        disabled={
+          submitting ||
+          checking ||
+          !selectedEquipmentId ||
+          !plannedDurationHours ||
+          (availabilityState.checked && !availabilityState.available)
+        }
         className="w-full h-11 rounded-md bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white font-bold transition-all shadow-md disabled:opacity-50"
         isLoading={submitting}
       >

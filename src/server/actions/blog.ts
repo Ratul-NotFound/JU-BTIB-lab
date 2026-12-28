@@ -14,9 +14,7 @@ export async function createBlogPost(input: BlogPostInput) {
     const user = await requireRole([Role.SUPER_ADMIN, Role.EDITOR]);
     const validated = blogPostSchema.parse(input);
 
-    // Sanitize HTML body to prevent XSS attacks before storage
     const cleanBody = sanitizeRichHtml(validated.bodyHtml);
-
     const { tagIds = [], ...data } = validated;
 
     const post = await db.blogPost.create({
@@ -57,24 +55,37 @@ export async function updateBlogPost(id: string, input: Partial<BlogPostInput>) 
     const user = await requireRole([Role.SUPER_ADMIN, Role.EDITOR]);
     const validated = blogPostSchema.partial().parse(input);
 
-    const cleanBody = validated.bodyHtml !== undefined
-      ? sanitizeRichHtml(validated.bodyHtml)
-      : undefined;
+    const cleanBody =
+      input.bodyHtml !== undefined && validated.bodyHtml !== undefined
+        ? sanitizeRichHtml(validated.bodyHtml)
+        : undefined;
 
-    const { tagIds, ...data } = validated;
+    // Only touch tag relations when caller explicitly supplied tagIds
+    const hasTagIds = input.tagIds !== undefined;
 
     const updated = await db.blogPost.update({
       where: { id },
       data: {
-        ...data,
+        ...(input.title !== undefined && { title: validated.title }),
+        ...(input.slug !== undefined && { slug: validated.slug }),
+        ...(input.excerpt !== undefined && { excerpt: validated.excerpt }),
         ...(cleanBody !== undefined && { bodyHtml: cleanBody }),
-        ...(data.status === PostStatus.PUBLISHED && !data.publishedAt
+        ...(input.coverImage !== undefined && { coverImage: validated.coverImage }),
+        ...(input.authorName !== undefined && { authorName: validated.authorName }),
+        ...(input.categoryId !== undefined && { categoryId: validated.categoryId }),
+        ...(input.status !== undefined && { status: validated.status }),
+        ...(input.publishedAt !== undefined
+          ? { publishedAt: validated.publishedAt }
+          : input.status === PostStatus.PUBLISHED
           ? { publishedAt: new Date() }
           : {}),
-        ...(tagIds !== undefined && {
+        ...(input.readingTime !== undefined && { readingTime: validated.readingTime }),
+        ...(input.metaTitle !== undefined && { metaTitle: validated.metaTitle }),
+        ...(input.metaDescription !== undefined && { metaDescription: validated.metaDescription }),
+        ...(hasTagIds && {
           tags: {
             deleteMany: {},
-            create: tagIds.map((tagId) => ({
+            create: (validated.tagIds || []).map((tagId) => ({
               tagId,
             })),
           },

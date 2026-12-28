@@ -273,20 +273,25 @@ export function ResearchGlyph({
 }) {
   switch (glyphKey.toLowerCase()) {
     case "microbial":
+    case "microbe":
       return <MicrobialGlyph className={className} size={size} />;
     case "bioprocess":
+    case "fermenter":
       return <BioprocessGlyph className={className} size={size} />;
     case "biomaterial":
       return <BiomaterialGlyph className={className} size={size} />;
     case "computational":
+    case "sequence":
       return <ComputationalGlyph className={className} size={size} />;
     case "protein":
       return <ProteinGlyph className={className} size={size} />;
     case "algae":
       return <AlgaeGlyph className={className} size={size} />;
     case "molecular":
+    case "plasmid":
       return <MolecularGlyph className={className} size={size} />;
     case "nano":
+    case "nanoparticle":
       return <NanoGlyph className={className} size={size} />;
     default:
       return <MicrobialGlyph className={className} size={size} />;

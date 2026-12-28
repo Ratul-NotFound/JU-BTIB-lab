@@ -1,7 +1,6 @@
 import * as React from "react";
 import { Metadata } from "next";
-import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
+import { requireAdminPage } from "@/lib/auth-guard";
 import { Role } from "@prisma/client";
 import { getStudentsListAction } from "@/server/actions/student";
 import { StudentsAdminClient } from "./students-admin-client";
@@ -15,15 +14,7 @@ export const metadata: Metadata = {
 };
 
 export default async function AdminStudentsPage() {
-  const session = await auth();
-
-  if (!session?.user) {
-    redirect("/admin/login");
-  }
-
-  if (session.user.role !== Role.SUPER_ADMIN && session.user.role !== Role.EDITOR) {
-    redirect("/portal");
-  }
+  await requireAdminPage([Role.SUPER_ADMIN]);
 
   const res = await getStudentsListAction().catch((err) => {
     console.error("Error fetching students list:", err);

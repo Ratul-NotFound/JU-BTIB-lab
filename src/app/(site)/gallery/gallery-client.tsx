@@ -448,7 +448,15 @@ export function GalleryClient({ albums }: { albums: GalleryAlbumItem[] }) {
       {/* 4. IMMERSIVE LIGHTBOX MODAL                                       */}
       {/* ================================================================= */}
       {activeImage && (
-        <div className="fixed inset-0 z-50 bg-black/95 backdrop-blur-lg flex items-center justify-center p-4 sm:p-6">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={activeImage.alt || "Gallery Lightbox"}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setLightboxIndex(null);
+          }}
+          className="fixed inset-0 z-50 bg-black/95 backdrop-blur-lg flex items-center justify-center p-4 sm:p-6"
+        >
           {/* Top Bar with info and close */}
           <div className="absolute top-4 inset-x-4 sm:inset-x-8 flex items-center justify-between text-white z-20">
             <div className="flex items-center gap-3">

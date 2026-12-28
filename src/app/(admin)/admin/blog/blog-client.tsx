@@ -91,7 +91,6 @@ export function BlogClient({ initialData }: { initialData: BlogPostItem[] }) {
           authorName,
           status,
           readingTime,
-          tagIds: [],
         });
         toast("Article updated", "success");
       } else {

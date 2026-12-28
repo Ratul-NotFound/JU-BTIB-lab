@@ -20,6 +20,7 @@ export interface PortalData {
     phone: string;
     thesisTitle: string | null;
     supervisorName: string | null;
+    rejectionReason: string | null;
     status: AccountStatus;
     supervisor?: {
       id?: string;
@@ -63,6 +64,7 @@ export interface PortalData {
     designation: string;
     department: string;
     officeRoom: string | null;
+    status: AccountStatus;
     supervisedStudents: Array<{ id: string }>;
   } | null;
   stats: {
@@ -103,7 +105,9 @@ interface RawFacultyProfileJson {
   designation: string;
   department: string;
   officeRoom: string | null;
+  status: AccountStatus;
   supervisedStudentsCount: number;
+  pendingSupervisedVerificationsCount: number;
 }
 
 interface RawPortalRow {
@@ -121,6 +125,7 @@ interface RawPortalRow {
   student_phone: string | null;
   thesis_title: string | null;
   fallback_supervisor_name: string | null;
+  rejection_reason: string | null;
   profile_status: AccountStatus | null;
   supervisor_id: string | null;
   supervisor_designation: string | null;
@@ -129,24 +134,21 @@ interface RawPortalRow {
   supervisor_name: string | null;
   supervisor_email: string | null;
   total_hours: number | string | null;
+  total_logs_count: number | string | null;
   bookings_json: RawPortalBookingJson[] | null;
   faculty_profile_json: RawFacultyProfileJson | null;
-  pending_verifications_count: number | string | null;
+  all_pending_verifications_count: number | string | null;
   all_students_count: number | string | null;
 }
 
 /**
- * Ultra-fast, single-roundtrip portal data loader.
- * Employs a single optimized PostgreSQL query with JSON aggregation
- * returning user, profiles, supervisor, bookings, work logs, and metrics in ~350ms.
- * Wrapped in React cache() so PortalLayout, PortalPage, and sub-pages share the
- * exact same in-memory promise within a single request with 0 duplicate roundtrips.
+ * Single-roundtrip portal data loader keyed strictly by immutable user ID.
+ * Emits explicit UTC ISO-8601 `Z` timestamps and supervisor-scoped pending counts.
  */
 export const getPortalData = cache(
-  async (userId: string, userEmail?: string | null): Promise<PortalData | null> => {
+  async (userId: string, _ignoredEmail?: string | null): Promise<PortalData | null> => {
+    void _ignoredEmail;
     try {
-      const emailFilter = userEmail ? userEmail.toLowerCase().trim() : "";
-
       const rows = await db.$queryRaw<RawPortalRow[]>`
         SELECT
           u.id AS user_id,
@@ -163,6 +165,7 @@ export const getPortalData = cache(
           sp.phone AS student_phone,
           sp."thesisTitle" AS thesis_title,
           sp."supervisorName" AS fallback_supervisor_name,
+          sp."rejectionReason" AS rejection_reason,
           sp.status AS profile_status,
           sup.id AS supervisor_id,
           sup.designation AS supervisor_designation,
@@ -176,12 +179,17 @@ export const getPortalData = cache(
             WHERE el."studentProfileId" = sp.id
           ) AS total_hours,
           (
+            SELECT COUNT(*)::int
+            FROM "ExperimentLog" el
+            WHERE el."studentProfileId" = sp.id
+          ) AS total_logs_count,
+          (
             SELECT COALESCE(
               json_agg(
                 json_build_object(
                   'id', b.id,
-                  'startTime', b."startTime",
-                  'endTime', b."endTime",
+                  'startTime', to_char(b."startTime", 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+                  'endTime', to_char(b."endTime", 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
                   'purpose', b.purpose,
                   'samples', b.samples,
                   'status', b.status,
@@ -198,7 +206,7 @@ export const getPortalData = cache(
                     'protocolSummary', el_b."protocolSummary",
                     'observations', el_b.observations,
                     'verifiedBy', el_b."verifiedBy",
-                    'verifiedAt', el_b."verifiedAt"
+                    'verifiedAt', CASE WHEN el_b."verifiedAt" IS NOT NULL THEN to_char(el_b."verifiedAt", 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') ELSE NULL END
                   ) ELSE NULL END
                 )
                 ORDER BY b."startTime" DESC
@@ -220,16 +228,23 @@ export const getPortalData = cache(
               'designation', fp.designation,
               'department', fp.department,
               'officeRoom', fp."officeRoom",
+              'status', fp.status,
               'supervisedStudentsCount', (
                 SELECT COUNT(*)::int FROM "StudentProfile" WHERE "supervisorId" = fp.id
+              ),
+              'pendingSupervisedVerificationsCount', (
+                SELECT COUNT(*)::int
+                FROM "ExperimentLog" el
+                JOIN "StudentProfile" sp2 ON sp2.id = el."studentProfileId"
+                WHERE el."verifiedAt" IS NULL AND sp2."supervisorId" = fp.id
               )
             )
             FROM "FacultyProfile" fp
             WHERE fp."userId" = u.id
           ) AS faculty_profile_json,
           (
-            SELECT COUNT(*)::int FROM "ExperimentLog" WHERE "verifiedBy" IS NULL
-          ) AS pending_verifications_count,
+            SELECT COUNT(*)::int FROM "ExperimentLog" WHERE "verifiedAt" IS NULL
+          ) AS all_pending_verifications_count,
           (
             SELECT COUNT(*)::int FROM "StudentProfile"
           ) AS all_students_count
@@ -237,7 +252,7 @@ export const getPortalData = cache(
         LEFT JOIN "StudentProfile" sp ON sp."userId" = u.id
         LEFT JOIN "FacultyProfile" sup ON sup.id = sp."supervisorId"
         LEFT JOIN "User" sup_u ON sup_u.id = sup."userId"
-        WHERE u.id = ${userId} OR (${emailFilter} != '' AND LOWER(u.email) = ${emailFilter})
+        WHERE u.id = ${userId}
         LIMIT 1;
       `;
 
@@ -261,40 +276,45 @@ export const getPortalData = cache(
       }));
 
       const upcomingBookingsCount = bookings.filter(
-        (b) => b.endTime >= now && b.status === BookingStatus.CONFIRMED
+        (b) =>
+          b.endTime >= now &&
+          (b.status === BookingStatus.CONFIRMED || b.status === BookingStatus.IN_PROGRESS)
       ).length;
 
-      const totalHours = Number(r.total_hours) || 0;
+      const totalHours = Math.round((Number(r.total_hours) || 0) * 10) / 10;
 
-      const studentProfile = r.student_profile_id && r.student_id
-        ? {
-            id: r.student_profile_id,
-            studentId: r.student_id,
-            program: r.student_program || "BSC_THESIS",
-            department: r.student_department || "Department of Biotechnology & Genetic Engineering",
-            institution: r.student_institution || "Jahangirnagar University",
-            sessionYear: r.session_year || "",
-            batch: r.student_batch,
-            phone: r.student_phone || "",
-            thesisTitle: r.thesis_title,
-            supervisorName: r.fallback_supervisor_name,
-            status: r.profile_status as AccountStatus,
-            supervisor: r.supervisor_id
-              ? {
-                  id: r.supervisor_id,
-                  designation: r.supervisor_designation,
-                  department: r.supervisor_department,
-                  officeRoom: r.supervisor_office,
-                  user: {
-                    name: r.supervisor_name || "Assigned Faculty",
-                    email: r.supervisor_email || "",
-                  },
-                }
-              : null,
-            bookings,
-            workLogs: [{ actualHoursUsed: totalHours }],
-          }
-        : null;
+      const studentProfile =
+        r.student_profile_id && r.student_id
+          ? {
+              id: r.student_profile_id,
+              studentId: r.student_id,
+              program: r.student_program || "BSC_THESIS",
+              department:
+                r.student_department || "Department of Biotechnology & Genetic Engineering",
+              institution: r.student_institution || "Jahangirnagar University",
+              sessionYear: r.session_year || "",
+              batch: r.student_batch,
+              phone: r.student_phone || "",
+              thesisTitle: r.thesis_title,
+              supervisorName: r.fallback_supervisor_name,
+              rejectionReason: r.rejection_reason,
+              status: r.profile_status as AccountStatus,
+              supervisor: r.supervisor_id
+                ? {
+                    id: r.supervisor_id,
+                    designation: r.supervisor_designation,
+                    department: r.supervisor_department,
+                    officeRoom: r.supervisor_office,
+                    user: {
+                      name: r.supervisor_name || "Assigned Faculty",
+                      email: r.supervisor_email || "",
+                    },
+                  }
+                : null,
+              bookings,
+              workLogs: [{ actualHoursUsed: totalHours }],
+            }
+          : null;
 
       const fp = r.faculty_profile_json;
       const facultyProfile = fp
@@ -303,12 +323,16 @@ export const getPortalData = cache(
             designation: fp.designation,
             department: fp.department,
             officeRoom: fp.officeRoom,
-            supervisedStudents: Array.from({ length: fp.supervisedStudentsCount || 0 }, () => ({ id: "" })),
+            status: fp.status,
+            supervisedStudents: Array.from(
+              { length: fp.supervisedStudentsCount || 0 },
+              () => ({ id: "" })
+            ),
           }
         : null;
 
       const isFaculty = r.user_role === Role.FACULTY;
-      const isAdmin = r.user_role === Role.SUPER_ADMIN || r.user_role === Role.EDITOR;
+      const isSuperAdmin = r.user_role === Role.SUPER_ADMIN;
 
       return {
         user: {
@@ -322,9 +346,15 @@ export const getPortalData = cache(
         stats: {
           totalHours,
           upcomingBookingsCount,
-          totalLogsCount: bookings.filter((b) => Boolean(b.experimentLog)).length,
-          supervisedStudentsCount: isAdmin ? Number(r.all_students_count) || 0 : fp?.supervisedStudentsCount || 0,
-          pendingVerificationsCount: isFaculty || isAdmin ? Number(r.pending_verifications_count) || 0 : 0,
+          totalLogsCount: Number(r.total_logs_count) || 0,
+          supervisedStudentsCount: isSuperAdmin
+            ? Number(r.all_students_count) || 0
+            : fp?.supervisedStudentsCount || 0,
+          pendingVerificationsCount: isSuperAdmin
+            ? Number(r.all_pending_verifications_count) || 0
+            : isFaculty
+            ? fp?.pendingSupervisedVerificationsCount || 0
+            : 0,
         },
       };
     } catch (err) {

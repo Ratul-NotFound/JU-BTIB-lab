@@ -2,11 +2,15 @@
 
 import { db } from "@/lib/db";
 import { requireRole } from "@/lib/auth-guard";
-import { equipmentSchema, type EquipmentInput } from "@/server/validators/schemas";
+import {
+  equipmentSchema,
+  reorderItemsSchema,
+  type EquipmentInput,
+} from "@/server/validators/schemas";
 import { invalidateCache, CACHE_TAGS } from "@/server/cache";
 import { formatActionError } from "@/lib/action-error";
 import { logAuditAsync } from "@/lib/audit";
-import { Role } from "@prisma/client";
+import { Prisma, Role } from "@prisma/client";
 
 export async function createEquipment(input: EquipmentInput) {
   try {
@@ -16,7 +20,10 @@ export async function createEquipment(input: EquipmentInput) {
     const item = await db.equipment.create({
       data: {
         ...validated,
-        specifications: validated.specifications ?? undefined,
+        specifications:
+          validated.specifications === null
+            ? Prisma.DbNull
+            : (validated.specifications ?? undefined),
       },
     });
 
@@ -45,8 +52,16 @@ export async function updateEquipment(id: string, input: Partial<EquipmentInput>
     const updated = await db.equipment.update({
       where: { id },
       data: {
-        ...validated,
-        specifications: validated.specifications ?? undefined,
+        ...(input.name !== undefined && { name: validated.name }),
+        ...(input.category !== undefined && { category: validated.category }),
+        ...(input.description !== undefined && { description: validated.description }),
+        ...(input.imageUrl !== undefined && { imageUrl: validated.imageUrl }),
+        ...(input.order !== undefined && { order: validated.order }),
+        ...(input.published !== undefined && { published: validated.published }),
+        ...(input.specifications !== undefined && {
+          specifications:
+            validated.specifications === null ? Prisma.DbNull : validated.specifications,
+        }),
       },
     });
 
@@ -94,16 +109,26 @@ export async function deleteEquipment(id: string) {
 
 export async function reorderEquipment(items: { id: string; order: number }[]) {
   try {
-    await requireRole([Role.SUPER_ADMIN, Role.EDITOR]);
+    const user = await requireRole([Role.SUPER_ADMIN, Role.EDITOR]);
+    const validated = reorderItemsSchema.parse(items);
 
     await db.$transaction(
-      items.map((item) =>
+      validated.map((item) =>
         db.equipment.update({
           where: { id: item.id },
           data: { order: item.order },
         })
       )
     );
+
+    logAuditAsync({
+      userId: user.id,
+      userName: user.name,
+      userEmail: user.email,
+      action: "UPDATE",
+      entity: "Equipment",
+      details: { action: "REORDER", count: validated.length },
+    });
 
     invalidateCache(CACHE_TAGS.EQUIPMENT);
     return { success: true };

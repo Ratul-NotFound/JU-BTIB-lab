@@ -42,6 +42,7 @@ export default async function StudentPortalPage() {
   const profile = portalData.studentProfile;
   const isPending = profile?.status === AccountStatus.PENDING_APPROVAL;
   const isRejected = profile?.status === AccountStatus.REJECTED;
+  const isSuspended = profile?.status === AccountStatus.SUSPENDED;
   const totalHours = portalData.stats.totalHours;
   const notices = noticesRes.success && noticesRes.data ? noticesRes.data : [];
 
@@ -52,6 +53,7 @@ export default async function StudentPortalPage() {
       profile={profile}
       isPending={isPending}
       isRejected={isRejected}
+      isSuspended={isSuspended}
       totalHours={totalHours}
       bookings={profile?.bookings || []}
       notices={notices}

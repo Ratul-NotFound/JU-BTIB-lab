@@ -1,13 +1,12 @@
 import * as React from "react";
 import { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
-import { Role } from "@prisma/client";
+import { AuthError, requireFacultyOrAdmin } from "@/lib/auth-guard";
 import { getPortalData } from "@/server/queries/portal";
 import { PortalAppShell } from "@/components/portal/portal-app-shell";
 
 export const metadata: Metadata = {
-  title: "Faculty Supervisor Suite | BTIB Laboratory",
+  title: "Faculty Supervisor Suite",
   description: "Academic faculty supervision portal for scholar experiment logs and equipment reservations.",
 };
 
@@ -16,22 +15,18 @@ export default async function FacultyLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const session = await auth();
-
-  if (!session?.user) {
+  let verifiedUser;
+  try {
+    const res = await requireFacultyOrAdmin();
+    verifiedUser = res.user;
+  } catch (err) {
+    if (err instanceof AuthError && err.statusCode === 403) {
+      redirect("/portal");
+    }
     redirect("/login");
   }
 
-  // Ensure only Faculty, Super Admin, and Editor can enter
-  if (
-    session.user.role !== Role.FACULTY &&
-    session.user.role !== Role.SUPER_ADMIN &&
-    session.user.role !== Role.EDITOR
-  ) {
-    redirect("/portal");
-  }
-
-  const portalData = await getPortalData(session.user.id, session.user.email);
+  const portalData = await getPortalData(verifiedUser.id);
 
   if (!portalData) {
     redirect("/login");

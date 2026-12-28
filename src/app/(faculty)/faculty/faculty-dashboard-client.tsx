@@ -88,6 +88,9 @@ export function FacultyDashboardClient({
 }: FacultyDashboardProps) {
   const router = useRouter();
   const [pendingLogs, setPendingLogs] = React.useState<PendingLog[]>(initialPendingLogs);
+  React.useEffect(() => {
+    setPendingLogs(initialPendingLogs);
+  }, [initialPendingLogs]);
   const [signingLogId, setSigningLogId] = React.useState<string | null>(null);
   const [feedbackMsg, setFeedbackMsg] = React.useState<{ text: string; type: "success" | "error" } | null>(null);
 
@@ -165,12 +168,12 @@ export function FacultyDashboardClient({
                   {notices[0].title}
                 </span>
                 {notices[0].priority === "URGENT" && (
-                  <span className="px-1.5 py-0.2 rounded text-[10px] font-mono font-bold bg-rose-500 text-white animate-pulse">
+                  <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-rose-500 text-white animate-pulse">
                     URGENT
                   </span>
                 )}
                 {notices[0].pinned && (
-                  <span className="px-1.5 py-0.2 rounded text-[10px] font-mono font-semibold bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20 flex items-center gap-1">
+                  <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20 flex items-center gap-1">
                     <Pin className="w-2.5 h-2.5 fill-current rotate-45" />
                     <span>PINNED</span>
                   </span>
@@ -408,7 +411,15 @@ export function FacultyDashboardClient({
                           {b.purpose}
                         </td>
                         <td className="p-3.5 pr-5">
-                          <span className="px-2.5 py-1 rounded text-[10px] font-mono font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                          <span
+                            className={`px-2.5 py-1 rounded text-[10px] font-mono font-semibold border ${
+                              b.status === "CANCELLED"
+                                ? "bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20"
+                                : b.status === "COMPLETED"
+                                ? "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20"
+                                : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                            }`}
+                          >
                             {b.status}
                           </span>
                         </td>

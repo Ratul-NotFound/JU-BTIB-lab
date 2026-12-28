@@ -120,6 +120,11 @@ export function MediaPicker({
   const [urlInput, setUrlInput] = React.useState(value || "");
   const [altInput, setAltInput] = React.useState("");
 
+  // Keep urlInput synchronized whenever parent switches edited record
+  React.useEffect(() => {
+    setUrlInput(value || "");
+  }, [value]);
+
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const handleClear = () => {
@@ -175,8 +180,17 @@ export function MediaPicker({
       setCompressionMetrics({
         originalKb,
         compressedKb: data.sizeKb,
-        savedPercent: data.savedPercent || Math.round((1 - data.sizeKb / originalKb) * 100),
+        savedPercent:
+          typeof data.savedPercent === "number"
+            ? data.savedPercent
+            : originalKb > 0
+            ? Math.round((1 - data.sizeKb / originalKb) * 100)
+            : 0,
       });
+
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
 
       onChange(data.url);
       setUrlInput(data.url);
@@ -518,13 +532,13 @@ export function MediaPicker({
                 />
               </div>
 
-              {urlInput && (
+              {urlInput && (urlInput.startsWith("/") || /^https?:\/\/.+/i.test(urlInput.trim())) && (
                 <div className="relative w-full h-36 rounded-md border border-[var(--border)] overflow-hidden bg-[var(--surface-raised)]">
-                  <Image
-                    src={urlInput}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={urlInput.trim()}
                     alt="Preview"
-                    fill
-                    className="object-contain"
+                    className="w-full h-full object-contain"
                     onError={() => console.warn("Image load preview failed")}
                   />
                 </div>

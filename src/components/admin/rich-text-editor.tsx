@@ -42,9 +42,10 @@ export function RichTextEditor({
       }),
       Link.configure({
         openOnClick: false,
+        protocols: ["http", "https", "mailto", "tel"],
       }),
       Image.configure({
-        allowBase64: true,
+        allowBase64: false,
       }),
     ],
     content: value,
@@ -60,29 +61,48 @@ export function RichTextEditor({
     },
   });
 
+  // Sync external value resets (e.g. switching between edited items in a modal)
+  React.useEffect(() => {
+    if (editor && value !== editor.getHTML()) {
+      editor.commands.setContent(value || "", false);
+    }
+  }, [editor, value]);
+
   if (!editor) {
     return (
       <div className="min-h-[200px] border border-[var(--border)] rounded bg-[var(--surface)] animate-pulse" />
     );
   }
 
+  const isSafeUrl = (raw: string) => {
+    const trimmed = raw.trim();
+    if (trimmed.startsWith("/") && !trimmed.startsWith("//")) return true;
+    try {
+      const parsed = new URL(trimmed);
+      return ["http:", "https:", "mailto:", "tel:"].includes(parsed.protocol);
+    } catch {
+      return false;
+    }
+  };
+
   const addImage = () => {
-    const url = window.prompt("Enter image URL:");
-    if (url) {
-      editor.chain().focus().setImage({ src: url }).run();
+    const url = window.prompt("Enter image URL (https:// or /images/...):");
+    if (url && isSafeUrl(url)) {
+      editor.chain().focus().setImage({ src: url.trim() }).run();
     }
   };
 
   const setLink = () => {
     const previousUrl = editor.getAttributes("link").href;
-    const url = window.prompt("Enter URL:", previousUrl);
+    const url = window.prompt("Enter URL (https:// or mailto:):", previousUrl);
 
     if (url === null) return;
-    if (url === "") {
+    if (url.trim() === "") {
       editor.chain().focus().extendMarkRange("link").unsetLink().run();
       return;
     }
-    editor.chain().focus().extendMarkRange("link").setLink({ href: url }).run();
+    if (!isSafeUrl(url)) return;
+    editor.chain().focus().extendMarkRange("link").setLink({ href: url.trim() }).run();
   };
 
   return (

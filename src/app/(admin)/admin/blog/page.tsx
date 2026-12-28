@@ -1,9 +1,12 @@
+import { requireAdminPage } from "@/lib/auth-guard";
+import { Role } from "@prisma/client";
 import { getBlogPosts } from "@/server/queries/blog";
 import { BlogClient } from "./blog-client";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminBlogPage() {
+  await requireAdminPage([Role.SUPER_ADMIN, Role.EDITOR]);
   const posts = await getBlogPosts({ includeUnpublished: true });
 
   return (

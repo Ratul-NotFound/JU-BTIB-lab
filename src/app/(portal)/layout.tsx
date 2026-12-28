@@ -1,12 +1,12 @@
 import * as React from "react";
 import { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
+import { requireAuth } from "@/lib/auth-guard";
 import { getPortalData } from "@/server/queries/portal";
 import { PortalAppShell } from "@/components/portal/portal-app-shell";
 
 export const metadata: Metadata = {
-  title: "Research Portal | BTIB Laboratory",
+  title: "Research Portal",
   description: "Academic lab portal for students, scholars, and faculty supervisors at Jahangirnagar University.",
 };
 
@@ -15,13 +15,14 @@ export default async function PortalLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const session = await auth();
-
-  if (!session?.user) {
+  let verifiedUser;
+  try {
+    verifiedUser = await requireAuth();
+  } catch {
     redirect("/login");
   }
 
-  const portalData = await getPortalData(session.user.id, session.user.email);
+  const portalData = await getPortalData(verifiedUser.id);
 
   if (!portalData) {
     redirect("/login");

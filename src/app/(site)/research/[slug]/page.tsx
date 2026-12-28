@@ -15,12 +15,19 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const area = await getResearchAreaBySlug(slug);
 
   if (!area) {
-    return { title: "Research Area Not Found | BTIB Lab" };
+    return { title: "Research Area Not Found" };
   }
 
   return {
-    title: `${area.title} | BTIB Lab - Jahangirnagar University`,
+    title: area.title,
     description: area.summary,
+    alternates: { canonical: `/research/${area.slug}` },
+    openGraph: {
+      type: "article",
+      title: area.title,
+      description: area.summary,
+      ...(area.coverImage ? { images: [{ url: area.coverImage }] } : {}),
+    },
   };
 }
 

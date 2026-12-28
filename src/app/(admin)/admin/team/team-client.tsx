@@ -248,12 +248,13 @@ export function TeamClient({
     setGithubUrl(links.github || "");
     setWebsiteUrl(links.website || links.juProfile || "");
 
-    setSelectedProjectIds(item.projectIds || []);
-    setSelectedPublicationIds(item.publicationIds || []);
-    setPersonalProjects(item.personalProjects || []);
-    setPersonalPublications(item.personalPublications || []);
-    setEducationList(item.education || []);
-    setAwardsList(item.awards || []);
+    setSelectedProjectIds([...(item.projectIds || [])]);
+    setSelectedPublicationIds([...(item.publicationIds || [])]);
+    // Deep-clone nested arrays so inline edits never mutate initialData in place if cancelled
+    setPersonalProjects((item.personalProjects || []).map((p) => ({ ...p })));
+    setPersonalPublications((item.personalPublications || []).map((p) => ({ ...p })));
+    setEducationList((item.education || []).map((e) => ({ ...e })));
+    setAwardsList((item.awards || []).map((a) => ({ ...a })));
 
     setQuickDoiInput("");
     setProjectSearch("");
@@ -402,10 +403,24 @@ export function TeamClient({
     const profileLinks: Record<string, string> = {};
     if (scholarUrl.trim()) profileLinks.googleScholar = scholarUrl.trim();
     if (researchGateUrl.trim()) profileLinks.researchGate = researchGateUrl.trim();
-    if (orcidUrl.trim()) profileLinks.orcid = orcidUrl.trim();
-    if (linkedinUrl.trim()) profileLinks.linkedin = linkedinUrl.trim();
-    if (githubUrl.trim()) profileLinks.github = githubUrl.trim();
-    if (websiteUrl.trim()) profileLinks.website = websiteUrl.trim();
+    // Preserve any existing custom keys (e.g. juProfile, bgeProfile, cv) when editing
+    const preservedLinks: Record<string, string> = {};
+    if (editingItem?.profileLinks) {
+      for (const [k, v] of Object.entries(editingItem.profileLinks)) {
+        if (
+          !["googleScholar", "researchGate", "researchgate", "orcid", "linkedin", "github", "website"].includes(k) &&
+          typeof v === "string" &&
+          v.trim()
+        ) {
+          preservedLinks[k] = v.trim();
+        }
+      }
+    }
+    const mergedProfileLinks: Record<string, string> = { ...preservedLinks, ...profileLinks };
+    if (orcidUrl.trim()) mergedProfileLinks.orcid = orcidUrl.trim();
+    if (linkedinUrl.trim()) mergedProfileLinks.linkedin = linkedinUrl.trim();
+    if (githubUrl.trim()) mergedProfileLinks.github = githubUrl.trim();
+    if (websiteUrl.trim()) mergedProfileLinks.website = websiteUrl.trim();
 
     const validPersonalProjects = personalProjects.filter((p) => p.title.trim() !== "");
     const validPersonalPublications = personalPublications.filter((p) => p.title.trim() !== "");
@@ -427,7 +442,7 @@ export function TeamClient({
           leaveYear: leaveYear === "" ? null : Number(leaveYear),
           order,
           published,
-          profileLinks: Object.keys(profileLinks).length > 0 ? profileLinks : null,
+          profileLinks: Object.keys(mergedProfileLinks).length > 0 ? mergedProfileLinks : null,
           personalProjects: validPersonalProjects,
           personalPublications: validPersonalPublications,
           education: validEducation,

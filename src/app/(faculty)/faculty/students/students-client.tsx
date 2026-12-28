@@ -43,6 +43,9 @@ interface FacultyStudentsProps {
 export function FacultyStudentsClient({ students: initialStudents }: FacultyStudentsProps) {
   const router = useRouter();
   const [students, setStudents] = React.useState<SupervisedStudent[]>(initialStudents);
+  React.useEffect(() => {
+    setStudents(initialStudents);
+  }, [initialStudents]);
   const [searchQuery, setSearchQuery] = React.useState("");
   const [processingId, setProcessingId] = React.useState<string | null>(null);
   const [statusMessage, setStatusMessage] = React.useState<{
@@ -177,6 +180,7 @@ export function FacultyStudentsClient({ students: initialStudents }: FacultyStud
           {filteredStudents.map((s) => {
             const isPending = s.status === "PENDING_APPROVAL";
             const isRejected = s.status === "REJECTED";
+            const isSuspended = s.status === "SUSPENDED";
             const totalHours = s.workLogs.reduce((sum, l) => sum + l.actualHoursUsed, 0);
             const verifiedHours = s.workLogs
               .filter((l) => Boolean(l.verifiedAt))
@@ -198,9 +202,14 @@ export function FacultyStudentsClient({ students: initialStudents }: FacultyStud
                           Pending Approval
                         </span>
                       )}
-                      {!isPending && !isRejected && (
+                      {!isPending && !isRejected && !isSuspended && (
                         <span className="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                           Active Scholar
+                        </span>
+                      )}
+                      {isSuspended && (
+                        <span className="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20">
+                          Suspended
                         </span>
                       )}
                       {isRejected && (

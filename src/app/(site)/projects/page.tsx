@@ -4,7 +4,7 @@ import { getProjects } from "@/server/queries/projects";
 import { ProjectsListClient } from "./projects-client";
 
 export const metadata: Metadata = {
-  title: "Projects & Innovations | BTIB Lab - Jahangirnagar University",
+  title: "Projects & Innovations",
   description:
     "Explore current and completed biotechnology projects at BTIB Lab, including the Liquid-Tree microalgae photobioreactor, enzyme kinetics, and biopolymer valorization.",
 };

@@ -36,7 +36,7 @@ async function main() {
   for (const t of teachers) {
     await db.teamMember.upsert({
       where: { slug: t.slug },
-      update: t,
+      update: {},
       create: t,
     });
     console.log("Seeded faculty teacher:", t.name);
@@ -44,11 +44,13 @@ async function main() {
 }
 
 main()
-  .then(() => {
+  .then(async () => {
     console.log("Success!");
+    await db.$disconnect();
     process.exit(0);
   })
-  .catch((e) => {
+  .catch(async (e) => {
     console.error(e);
+    await db.$disconnect();
     process.exit(1);
   });

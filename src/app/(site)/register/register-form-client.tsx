@@ -35,10 +35,12 @@ export function RegisterFormClient({ facultyList }: { facultyList: FacultyOption
     program: AcademicProgram.BSC_THESIS,
     department: "Department of Biotechnology & Genetic Engineering",
     institution: "Jahangirnagar University",
-    sessionYear: "2020-2021",
-    batch: "49th Batch",
+    sessionYear: "",
+    batch: "",
     supervisorId: facultyList[0]?.id || "",
-    supervisorName: facultyList[0]?.name || "",
+    supervisorName: facultyList[0]
+      ? `${facultyList[0].designation} ${facultyList[0].name}`
+      : "",
     thesisTitle: "",
     phone: "",
     idCardPhotoUrl: "",
@@ -93,7 +95,7 @@ export function RegisterFormClient({ facultyList }: { facultyList: FacultyOption
             Registration Submitted Successfully!
           </h2>
           <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed font-light">
-            Your academic profile has been registered in the BTIB Laboratory system. As an institutional safety policy, all new student accounts are submitted for **faculty or administrator verification**.
+            Your academic profile has been registered in the BTIB Laboratory system. As an institutional safety policy, all new student accounts are submitted for <strong className="font-semibold text-[var(--text-primary)]">faculty or administrator verification</strong>.
           </p>
         </div>
 

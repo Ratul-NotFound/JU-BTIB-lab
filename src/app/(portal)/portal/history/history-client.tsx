@@ -67,6 +67,10 @@ export function StudentHistoryClient({
 }: StudentHistoryProps) {
   const router = useRouter();
   const [logs, setLogs] = React.useState<LogEntry[]>(initialLogs);
+  React.useEffect(() => {
+    setLogs(initialLogs);
+  }, [initialLogs]);
+
   const [showForm, setShowForm] = React.useState(false);
 
   // Form State
@@ -74,7 +78,8 @@ export function StudentHistoryClient({
   const [equipmentId, setEquipmentId] = React.useState(equipmentList[0]?.id || "");
   const [actualHoursUsed, setActualHoursUsed] = React.useState("2.0");
   const [dateConducted, setDateConducted] = React.useState(() => {
-    return new Date().toISOString().split("T")[0];
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   });
   const [protocolSummary, setProtocolSummary] = React.useState("");
   const [observations, setObservations] = React.useState("");
@@ -95,9 +100,12 @@ export function StudentHistoryClient({
   });
 
   const verifiedCount = logs.filter((l) => Boolean(l.verifiedAt)).length;
-  const verifiedHours = logs
-    .filter((l) => Boolean(l.verifiedAt))
-    .reduce((sum, l) => sum + l.actualHoursUsed, 0);
+  const verifiedHours =
+    Math.round(
+      logs
+        .filter((l) => Boolean(l.verifiedAt))
+        .reduce((sum, l) => sum + l.actualHoursUsed, 0) * 10
+    ) / 10;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

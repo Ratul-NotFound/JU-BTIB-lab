@@ -4,7 +4,7 @@ import { getGalleryAlbums } from "@/server/queries/gallery";
 import { GalleryClient } from "./gallery-client";
 
 export const metadata: Metadata = {
-  title: "Photographic Archive | BTIB Lab - Jahangirnagar University",
+  title: "Photographic Archive",
   description:
     "Photographic documentation of research experiments, microbial specimens, photobioreactor installations, and laboratory milestones at BTIB Lab, Jahangirnagar University.",
 };

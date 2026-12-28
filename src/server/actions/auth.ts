@@ -1,18 +1,22 @@
 "use server";
 
-import { signIn, signOut } from "@/lib/auth";
-import { AuthError } from "next-auth";
+import { auth, signIn, signOut } from "@/lib/auth";
+import { AuthError as NextAuthError } from "next-auth";
 import { requireAuth } from "@/lib/auth-guard";
+import { formatActionError } from "@/lib/action-error";
+import { loginSchema } from "@/server/validators/schemas";
 import { db } from "@/lib/db";
 import bcrypt from "bcryptjs";
 import { AuditAction } from "@prisma/client";
 
 export async function loginAction(formData: { email: string; password: string }) {
   try {
-    const email = formData.email.toLowerCase().trim();
+    const validated = loginSchema.parse(formData);
+    const email = validated.email.toLowerCase().trim();
+
     await signIn("credentials", {
       email,
-      password: formData.password,
+      password: validated.password,
       redirect: false,
     });
 
@@ -30,26 +34,44 @@ export async function loginAction(formData: { email: string; password: string })
 
     return { success: true, destination, role: user?.role };
   } catch (error) {
-    if (error instanceof AuthError) {
-      switch (error.type) {
-        case "CredentialsSignin":
-          return { success: false, error: "Invalid email or password." };
-        default:
-          return { success: false, error: "Authentication failed. Please verify credentials." };
-      }
+    if (error instanceof NextAuthError) {
+      // Return uniform error message for credential & lockout failures to prevent user enumeration
+      return {
+        success: false,
+        error: "Invalid email or password, or account temporarily locked.",
+      };
     }
 
-    // In Next.js, redirect throws a special error which must be re-thrown
     if ((error as { digest?: string })?.digest?.startsWith("NEXT_REDIRECT")) {
       throw error;
     }
 
-    const message = error instanceof Error ? error.message : "Authentication error occurred.";
-    return { success: false, error: message };
+    return {
+      success: false,
+      error: formatActionError(error, "Authentication error occurred."),
+    };
   }
 }
 
 export async function logoutAction() {
+  try {
+    const session = await auth();
+    if (session?.user?.id) {
+      await db.auditLog.create({
+        data: {
+          userId: session.user.id,
+          userName: session.user.name || undefined,
+          userEmail: session.user.email || undefined,
+          action: AuditAction.LOGIN,
+          entity: "User",
+          entityId: session.user.id,
+          details: { event: "LOGOUT" },
+        },
+      });
+    }
+  } catch {
+    // Do not block sign-out if audit logging fails
+  }
   await signOut({ redirect: false });
   return { success: true };
 }
@@ -74,6 +96,10 @@ export async function changePasswordAction(input: {
       return { success: false, error: "New password must be at least 8 characters long." };
     }
 
+    if (Buffer.byteLength(input.newPassword, "utf8") > 72) {
+      return { success: false, error: "New password cannot exceed 72 characters." };
+    }
+
     const user = await db.user.findUnique({
       where: { id: sessionUser.id },
     });
@@ -94,9 +120,13 @@ export async function changePasswordAction(input: {
 
     const newHash = await bcrypt.hash(input.newPassword, 12);
 
+    // Increment tokenVersion to immediately revoke all previously issued 7-day JWT sessions
     await db.user.update({
       where: { id: user.id },
-      data: { passwordHash: newHash },
+      data: {
+        passwordHash: newHash,
+        tokenVersion: { increment: 1 },
+      },
     });
 
     await db.auditLog.create({
@@ -107,17 +137,18 @@ export async function changePasswordAction(input: {
         action: AuditAction.UPDATE,
         entity: "User",
         entityId: user.id,
-        details: { action: "password_changed" },
+        details: { action: "password_changed", sessionsRevoked: true },
       },
     });
 
-    return { success: true };
+    // Clear current session cookie so the user signs back in cleanly with the new tokenVersion
+    await signOut({ redirect: false });
+
+    return { success: true, reauthRequired: true };
   } catch (error) {
-    console.error("Change password error:", error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Failed to change password.",
+      error: formatActionError(error, "Failed to change password."),
     };
   }
 }
-

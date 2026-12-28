@@ -18,7 +18,7 @@ import {
   Award,
 } from "lucide-react";
 import { getTeamMemberBySlug } from "@/server/queries/team";
-import { getPersonJsonLd } from "@/lib/seo";
+import { getPersonJsonLd, safeJsonLd } from "@/lib/seo";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -30,17 +30,26 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const member = await getTeamMemberBySlug(slug);
 
     if (!member) {
-      return { title: "Team Member Not Found | BTIB Lab" };
+      return { title: "Team Member Not Found" };
     }
 
+    const description =
+      member.bio ||
+      `${member.name} - ${member.title || "Researcher"} at Bioresources Technology and Industrial Biotechnology Laboratory, Jahangirnagar University.`;
+
     return {
-      title: `${member.name} | BTIB Lab - Jahangirnagar University`,
-      description:
-        member.bio ||
-        `${member.name} - ${member.title || "Researcher"} at Bioresources Technology and Industrial Biotechnology Laboratory, Jahangirnagar University.`,
+      title: member.name,
+      description,
+      alternates: { canonical: `/team/${member.slug}` },
+      openGraph: {
+        type: "profile",
+        title: member.name,
+        description,
+        ...(member.photoUrl ? { images: [{ url: member.photoUrl }] } : {}),
+      },
     };
   } catch {
-    return { title: "Team Member | BTIB Lab" };
+    return { title: "Team Member" };
   }
 }
 
@@ -184,7 +193,7 @@ export default async function TeamMemberProfilePage({ params }: Props) {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(personJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(personJsonLd) }}
       />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 py-6 sm:py-16 space-y-6 sm:space-y-12">
@@ -344,6 +353,42 @@ export default async function TeamMemberProfilePage({ params }: Props) {
               >
                 <span>University Webpage</span>
                 <ExternalLink className="w-3 h-3 text-[var(--text-muted)]" />
+              </a>
+            )}
+
+            {profileLinks.juProfile && (
+              <a
+                href={profileLinks.juProfile}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded text-xs font-mono border border-[var(--border)] bg-[var(--surface-raised)] text-[var(--text-primary)] hover:border-[var(--brand-primary)] hover:text-[var(--brand-primary)] transition-colors shadow-2xs"
+              >
+                <span>JU Faculty Profile</span>
+                <ExternalLink className="w-3 h-3 text-[var(--text-muted)]" />
+              </a>
+            )}
+
+            {profileLinks.bgeProfile && (
+              <a
+                href={profileLinks.bgeProfile}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded text-xs font-mono border border-[var(--border)] bg-[var(--surface-raised)] text-[var(--text-primary)] hover:border-[var(--brand-primary)] hover:text-[var(--brand-primary)] transition-colors shadow-2xs"
+              >
+                <span>BGE Dept. Profile</span>
+                <ExternalLink className="w-3 h-3 text-[var(--text-muted)]" />
+              </a>
+            )}
+
+            {profileLinks.cv && (
+              <a
+                href={profileLinks.cv}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded text-xs font-mono border border-[var(--brand-primary)]/40 bg-[var(--brand-primary-subtle)] text-[var(--brand-primary)] hover:bg-[var(--brand-primary)] hover:text-white transition-colors shadow-2xs"
+              >
+                <span>Curriculum Vitae (PDF)</span>
+                <ExternalLink className="w-3 h-3" />
               </a>
             )}
           </div>

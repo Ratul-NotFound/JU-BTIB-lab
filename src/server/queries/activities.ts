@@ -18,13 +18,16 @@ function getCachedActivities(type?: ActivityType) {
         orderBy: { date: "desc" },
         include: {
           albums: {
+            where: { published: true },
             include: {
               images: {
+                orderBy: { order: "asc" },
                 take: 4,
               },
             },
           },
         },
+        take: 150,
       });
     },
     cacheKey,
@@ -55,6 +58,7 @@ function getCachedAdminActivities(type?: ActivityType) {
             },
           },
         },
+        take: 250,
       });
     },
     cacheKey,
@@ -85,12 +89,15 @@ function getCachedActivityBySlug(slug: string) {
   const cacheKey = ["activity-by-slug", slug];
   return unstable_cache(
     async () => {
-      return await db.activity.findUnique({
-        where: { slug },
+      return await db.activity.findFirst({
+        where: { slug, published: true },
         include: {
           albums: {
+            where: { published: true },
             include: {
-              images: true,
+              images: {
+                orderBy: { order: "asc" },
+              },
             },
           },
         },

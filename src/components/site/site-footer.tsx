@@ -85,7 +85,7 @@ export function SiteFooter() {
               </li>
               <li>
                 <Link
-                  href="/research/protein-engineering"
+                  href="/research/protein-structure-and-engineering"
                   className="text-slate-400 hover:text-[var(--brand-primary)] hover:translate-x-0.5 transition-all inline-block"
                 >
                   Protein Structure & Engineering

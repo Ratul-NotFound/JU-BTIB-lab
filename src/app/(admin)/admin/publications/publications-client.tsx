@@ -159,8 +159,6 @@ export function PublicationsClient({ initialData }: { initialData: PublicationIt
           featured,
           needsReview,
           published,
-          areaIds: [],
-          teamMemberIds: [],
         });
         toast("Publication updated", "success");
       } else {
@@ -383,7 +381,7 @@ export function PublicationsClient({ initialData }: { initialData: PublicationIt
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="space-y-1">
               <label className="text-xs font-mono text-[var(--text-secondary)]">VENUE / JOURNAL</label>
               <Input
@@ -392,6 +390,20 @@ export function PublicationsClient({ initialData }: { initialData: PublicationIt
                 onChange={(e) => setVenue(e.target.value)}
                 placeholder="e.g. PLOS ONE / J Ethnopharmacol"
               />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-mono text-[var(--text-secondary)]">TYPE</label>
+              <select
+                className="w-full rounded border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text-primary)]"
+                value={type}
+                onChange={(e) => setType(e.target.value as PublicationType)}
+              >
+                <option value={PublicationType.JOURNAL}>Journal Article</option>
+                <option value={PublicationType.CONFERENCE}>Conference Paper</option>
+                <option value={PublicationType.BOOK_CHAPTER}>Book Chapter</option>
+                <option value={PublicationType.PATENT}>Patent</option>
+                <option value={PublicationType.OTHER}>Other</option>
+              </select>
             </div>
             <div className="space-y-1">
               <label className="text-xs font-mono text-[var(--text-secondary)]">YEAR</label>

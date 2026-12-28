@@ -6,7 +6,7 @@ import { getTeamMembers } from "@/server/queries/team";
 import { TeamClient } from "./team-client";
 
 export const metadata: Metadata = {
-  title: "Research Team & Faculty | BTIB Lab - Jahangirnagar University",
+  title: "Research Team & Faculty",
   description:
     "Meet the researchers, graduate students, and faculty investigators leading biotechnology research at BTIB Lab, Jahangirnagar University.",
 };

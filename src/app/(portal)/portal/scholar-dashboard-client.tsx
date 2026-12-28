@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   GraduationCap,
   Microscope,
@@ -18,9 +19,11 @@ import {
   Edit3,
   Bell,
   Pin,
+  XCircle,
 } from "lucide-react";
 import { NoticeCategory, NoticePriority, NoticeAudience } from "@prisma/client";
 import { PostRunLogModal, BookingToLog } from "@/components/portal/post-run-log-modal";
+import { cancelBookingAction } from "@/server/actions/booking";
 
 export interface DashboardNoticeItem {
   id: string;
@@ -73,6 +76,7 @@ interface ScholarDashboardClientProps {
     phone: string;
     thesisTitle?: string | null;
     supervisorName?: string | null;
+    rejectionReason?: string | null;
     supervisor?: {
       user: {
         name: string;
@@ -82,6 +86,7 @@ interface ScholarDashboardClientProps {
   } | null;
   isPending: boolean;
   isRejected: boolean;
+  isSuspended?: boolean;
   totalHours: number;
   bookings: BookingItem[];
   notices?: DashboardNoticeItem[];
@@ -93,13 +98,37 @@ export function ScholarDashboardClient({
   profile,
   isPending,
   isRejected,
+  isSuspended = false,
   totalHours,
   bookings,
   notices = [],
 }: ScholarDashboardClientProps) {
+  const router = useRouter();
   const [selectedBookingForLog, setSelectedBookingForLog] = React.useState<BookingToLog | null>(null);
   const [logModalOpen, setLogModalOpen] = React.useState(false);
+  const [cancellingId, setCancellingId] = React.useState<string | null>(null);
+  const [cancelError, setCancelError] = React.useState<string | null>(null);
   const [activeFilter, setActiveFilter] = React.useState<"ALL" | "UPCOMING" | "AWAITING_LOG" | "COMPLETED">("ALL");
+
+  const handleCancelBooking = async (bookingId: string) => {
+    if (!window.confirm("Cancel this equipment reservation? (SOP requires cancelling at least 4 hours ahead.)")) {
+      return;
+    }
+    setCancellingId(bookingId);
+    setCancelError(null);
+    try {
+      const res = await cancelBookingAction(bookingId);
+      if (!res.success) {
+        setCancelError(res.error || "Failed to cancel reservation.");
+      } else {
+        router.refresh();
+      }
+    } catch {
+      setCancelError("Failed to cancel reservation.");
+    } finally {
+      setCancellingId(null);
+    }
+  };
 
   const now = React.useMemo(() => new Date(), []);
 
@@ -159,10 +188,16 @@ export function ScholarDashboardClient({
                 <span>Verification Pending</span>
               </span>
             )}
-            {!isPending && !isRejected && (
+            {!isPending && !isRejected && !isSuspended && (
               <span className="px-3 py-1 rounded-md text-xs font-mono font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center gap-1.5">
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 <span>Verified Scholar Clearance</span>
+              </span>
+            )}
+            {(isRejected || isSuspended) && (
+              <span className="px-3 py-1 rounded-md text-xs font-mono font-semibold bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20 flex items-center gap-1.5">
+                <AlertTriangle className="w-3.5 h-3.5" />
+                <span>{isSuspended ? "Account Suspended" : "Registration Declined"}</span>
               </span>
             )}
           </div>
@@ -181,7 +216,7 @@ export function ScholarDashboardClient({
 
         {/* Top Action Controls */}
         <div className="flex items-center gap-3 shrink-0 relative z-10">
-          {!isPending && (
+          {!isPending && !isRejected && !isSuspended && (
             <Link
               href="/portal/book"
               className="inline-flex items-center gap-2 px-5 py-3 rounded-md text-xs font-bold bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white shadow-sm hover:shadow-md transition-all active:scale-[0.98]"
@@ -213,12 +248,12 @@ export function ScholarDashboardClient({
                   {urgentOrPinnedNotices[0].title}
                 </span>
                 {urgentOrPinnedNotices[0].priority === "URGENT" && (
-                  <span className="px-1.5 py-0.2 rounded text-[10px] font-mono font-bold bg-rose-500 text-white animate-pulse">
+                  <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-rose-500 text-white animate-pulse">
                     URGENT
                   </span>
                 )}
                 {urgentOrPinnedNotices[0].pinned && (
-                  <span className="px-1.5 py-0.2 rounded text-[10px] font-mono font-semibold bg-[var(--brand-primary)]/10 text-[var(--brand-primary)] border border-[var(--brand-primary)]/20 flex items-center gap-1">
+                  <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-[var(--brand-primary)]/10 text-[var(--brand-primary)] border border-[var(--brand-primary)]/20 flex items-center gap-1">
                     <Pin className="w-2.5 h-2.5 fill-current rotate-45" />
                     <span>PINNED</span>
                   </span>
@@ -275,6 +310,34 @@ export function ScholarDashboardClient({
               Your registration dossier has been submitted and is currently being reviewed by your assigned thesis supervisor or lab administration. Instrument reservations will unlock automatically as soon as your account is approved.
             </p>
           </div>
+        </div>
+      )}
+
+      {(isRejected || isSuspended) && (
+        <div
+          role="alert"
+          className="p-5 rounded-md border border-red-500/30 bg-red-500/10 text-xs sm:text-sm text-red-800 dark:text-red-200 flex items-start gap-3 shadow-xs"
+        >
+          <AlertTriangle className="w-5 h-5 text-red-500 shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <span className="font-bold block">
+              {isSuspended ? "Laboratory Account Suspended" : "Registration Declined"}
+            </span>
+            <p className="font-light leading-relaxed text-xs">
+              {profile?.rejectionReason ||
+                "Your instrument booking clearance is currently restricted. Please contact your assigned supervisor or lab administration."}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {cancelError && (
+        <div
+          role="alert"
+          className="p-3.5 rounded-md border border-red-500/30 bg-red-500/10 text-xs text-red-600 dark:text-red-400 flex items-center gap-2"
+        >
+          <AlertTriangle className="w-4 h-4 shrink-0" />
+          <span>{cancelError}</span>
         </div>
       )}
 
@@ -358,7 +421,7 @@ export function ScholarDashboardClient({
               >
                 <span>Awaiting Log</span>
                 {awaitingLogBookings.length > 0 && (
-                  <span className="px-1 py-0.2 rounded-full bg-amber-500 text-white text-[9px] font-bold">
+                  <span className="px-1 py-0.5 rounded-full bg-amber-500 text-white text-[9px] font-bold">
                     {awaitingLogBookings.length}
                   </span>
                 )}
@@ -384,7 +447,7 @@ export function ScholarDashboardClient({
                 <span className="font-semibold block text-[var(--text-secondary)]">No reservations found in this view</span>
                 <span>You do not have any bookings matching this filter.</span>
               </div>
-              {!isPending && (
+              {!isPending && !isRejected && !isSuspended && (
                 <Link
                   href="/portal/book"
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md text-xs font-bold bg-[var(--surface-raised)] hover:bg-[var(--surface)] text-[var(--text-primary)] border border-[var(--border)] transition-all"
@@ -466,9 +529,13 @@ export function ScholarDashboardClient({
                       )}
                     </div>
 
-                    {/* Action Button: Update Work Log or View Results */}
+                    {/* Action Button: Update Work Log, Cancel Upcoming, or View Results */}
                     <div className="shrink-0 flex flex-col gap-2 self-start sm:self-center">
-                      {!hasLog && (isPast || b.status === "COMPLETED") ? (
+                      {b.status === "CANCELLED" ? (
+                        <span className="px-3 py-1.5 rounded-md text-xs font-mono text-[var(--text-muted)] bg-[var(--surface-raised)]/40 border border-[var(--border)] text-center">
+                          Cancelled
+                        </span>
+                      ) : !hasLog && (isPast || b.status === "COMPLETED") ? (
                         <button
                           type="button"
                           onClick={() => handleOpenLogModal(b)}
@@ -484,12 +551,23 @@ export function ScholarDashboardClient({
                           className="px-3.5 py-1.5 rounded-md text-xs font-semibold bg-[var(--surface-raised)] hover:bg-[var(--surface)] text-[var(--text-primary)] border border-[var(--border)] transition-all flex items-center gap-1.5"
                         >
                           <FileCheck2 className="w-3.5 h-3.5 text-emerald-500" />
-                          <span>Edit Work Log</span>
+                          <span>{b.experimentLog?.verifiedAt ? "Verified Log" : "Edit Work Log"}</span>
                         </button>
                       ) : (
-                        <span className="px-3 py-1.5 rounded-md text-xs font-mono text-[var(--text-muted)] bg-[var(--surface-raised)]/40 border border-[var(--border)] text-center">
-                          Awaiting Slot Start
-                        </span>
+                        <div className="flex flex-col gap-1.5">
+                          <span className="px-3 py-1.5 rounded-md text-xs font-mono text-[var(--text-muted)] bg-[var(--surface-raised)]/40 border border-[var(--border)] text-center">
+                            Awaiting Slot Start
+                          </span>
+                          <button
+                            type="button"
+                            disabled={cancellingId === b.id}
+                            onClick={() => handleCancelBooking(b.id)}
+                            className="px-3 py-1.5 rounded-md text-xs font-semibold text-red-600 dark:text-red-400 border border-red-500/20 hover:bg-red-500/10 transition-all flex items-center justify-center gap-1 disabled:opacity-50"
+                          >
+                            <XCircle className="w-3.5 h-3.5" />
+                            <span>{cancellingId === b.id ? "Cancelling..." : "Cancel Slot"}</span>
+                          </button>
+                        </div>
                       )}
                     </div>
                   </div>
@@ -529,11 +607,11 @@ export function ScholarDashboardClient({
                         {new Date(n.createdAt).toLocaleDateString()}
                       </span>
                       {n.pinned ? (
-                        <span className="text-[9px] font-mono font-bold px-1.5 py-0.2 rounded bg-[var(--brand-primary)]/10 text-[var(--brand-primary)] border border-[var(--brand-primary)]/20">
+                        <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-[var(--brand-primary)]/10 text-[var(--brand-primary)] border border-[var(--brand-primary)]/20">
                           PINNED
                         </span>
                       ) : n.priority === "URGENT" ? (
-                        <span className="text-[9px] font-mono font-bold px-1.5 py-0.2 rounded bg-rose-500 text-white">
+                        <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-rose-500 text-white">
                           URGENT
                         </span>
                       ) : null}

@@ -40,15 +40,20 @@ function getCachedProjects(
       return await db.project.findMany({
         where,
         orderBy: [{ featured: "desc" }, { order: "asc" }, { startYear: "desc" }],
+        take: 150,
         include: {
           areas: {
             include: {
-              researchArea: true,
+              researchArea: {
+                select: { id: true, slug: true, title: true, glyphKey: true },
+              },
             },
           },
           teamMembers: {
             include: {
-              teamMember: true,
+              teamMember: {
+                select: { id: true, slug: true, name: true, title: true, photoUrl: true, category: true },
+              },
             },
           },
         },
@@ -98,6 +103,7 @@ function getCachedAdminProjects(
       return await db.project.findMany({
         where,
         orderBy: [{ featured: "desc" }, { order: "asc" }, { startYear: "desc" }],
+        take: 250,
         include: {
           areas: {
             include: {
@@ -150,15 +156,17 @@ function getCachedProjectBySlug(slug: string) {
   const cacheKey = ["project-by-slug", slug];
   return unstable_cache(
     async () => {
-      return await db.project.findUnique({
-        where: { slug },
+      return await db.project.findFirst({
+        where: { slug, published: true },
         include: {
           areas: {
+            where: { researchArea: { published: true } },
             include: {
               researchArea: true,
             },
           },
           teamMembers: {
+            where: { teamMember: { published: true } },
             include: {
               teamMember: true,
             },

@@ -1,7 +1,6 @@
 import * as React from "react";
 import { Metadata } from "next";
-import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
+import { requireAdminPage } from "@/lib/auth-guard";
 import { Role } from "@prisma/client";
 import { getAllAdminNoticesAction } from "@/server/actions/notices";
 import { NoticesAdminClient } from "./notices-admin-client";
@@ -15,18 +14,10 @@ export const metadata: Metadata = {
 };
 
 export default async function AdminNoticesPage() {
-  const session = await auth();
-
-  if (!session?.user) {
-    redirect("/admin/login");
-  }
-
-  if (session.user.role !== Role.SUPER_ADMIN && session.user.role !== Role.EDITOR) {
-    redirect("/portal");
-  }
+  const adminUser = await requireAdminPage([Role.SUPER_ADMIN, Role.EDITOR]);
 
   const res = await getAllAdminNoticesAction();
   const initialNotices = res.success && res.data ? res.data : [];
 
-  return <NoticesAdminClient initialNotices={initialNotices} adminName={session.user.name || "Admin"} />;
+  return <NoticesAdminClient initialNotices={initialNotices} adminName={adminUser.name || "Admin"} />;
 }

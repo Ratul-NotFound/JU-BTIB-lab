@@ -1,17 +1,27 @@
 "use client";
 
 import * as React from "react";
+import { useSearchParams } from "next/navigation";
 import { submitContactMessage } from "@/server/actions/contact";
 import { CheckCircle2, Loader2, Send } from "lucide-react";
 
-export function ContactForm() {
+function ContactFormInner() {
+  const searchParams = useSearchParams();
+  const initialSubject = searchParams.get("subject") || "";
+
   const [formData, setFormData] = React.useState({
     name: "",
     email: "",
-    subject: "",
+    subject: initialSubject,
     message: "",
     honeypot: "",
   });
+
+  React.useEffect(() => {
+    if (initialSubject) {
+      setFormData((prev) => (prev.subject ? prev : { ...prev, subject: initialSubject }));
+    }
+  }, [initialSubject]);
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [submitted, setSubmitted] = React.useState(false);
@@ -75,7 +85,10 @@ export function ContactForm() {
   return (
     <form onSubmit={handleSubmit} className="space-y-3 sm:space-y-4">
       {error && (
-        <div className="p-3 rounded border border-[var(--danger)]/30 bg-[var(--danger-surface)] text-xs text-[var(--danger)]">
+        <div
+          role="alert"
+          className="p-3 rounded border border-[var(--danger)]/30 bg-[var(--danger-surface)] text-xs text-[var(--danger)]"
+        >
           {error}
         </div>
       )}
@@ -169,5 +182,13 @@ export function ContactForm() {
         )}
       </button>
     </form>
+  );
+}
+
+export function ContactForm() {
+  return (
+    <React.Suspense fallback={null}>
+      <ContactFormInner />
+    </React.Suspense>
   );
 }

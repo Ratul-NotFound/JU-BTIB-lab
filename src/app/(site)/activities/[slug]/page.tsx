@@ -15,12 +15,20 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const activity = await getActivityBySlug(slug);
 
   if (!activity) {
-    return { title: "Activity Not Found | BTIB Lab" };
+    return { title: "Activity Not Found" };
   }
 
+  const description = `Academic event: ${activity.title} at ${activity.location || "BTIB Lab, Jahangirnagar University"}`;
   return {
-    title: `${activity.title} | BTIB Lab - Jahangirnagar University`,
-    description: `Academic event: ${activity.title} at ${activity.location || "BTIB Lab, Jahangirnagar University"}`,
+    title: activity.title,
+    description,
+    alternates: { canonical: `/activities/${activity.slug}` },
+    openGraph: {
+      type: "article",
+      title: activity.title,
+      description,
+      ...(activity.coverImage ? { images: [{ url: activity.coverImage }] } : {}),
+    },
   };
 }
 

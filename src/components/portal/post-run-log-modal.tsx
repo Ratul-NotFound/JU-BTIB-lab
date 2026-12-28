@@ -40,6 +40,9 @@ interface PostRunLogModalProps {
   onSuccess?: () => void;
 }
 
+const DEFAULT_CLEANUP_NOTE =
+  "Workstation cleaned, sanitized with 70% ethanol, and equipment powered down safely.";
+
 export function PostRunLogModal({
   booking,
   open,
@@ -47,44 +50,65 @@ export function PostRunLogModal({
   onSuccess,
 }: PostRunLogModalProps) {
   const router = useRouter();
+  const closeTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [title, setTitle] = React.useState("");
-  const [actualHoursUsed, setActualHoursUsed] = React.useState<number>(2);
+  const [actualHoursText, setActualHoursText] = React.useState<string>("2");
   const [protocolSummary, setProtocolSummary] = React.useState("");
   const [observations, setObservations] = React.useState("");
-  const [cleanupNotes, setCleanupNotes] = React.useState("Workstation cleaned, sanitized with 70% ethanol, and equipment powered down safely.");
+  const [cleanupNotes, setCleanupNotes] = React.useState(DEFAULT_CLEANUP_NOTE);
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [successMsg, setSuccessMsg] = React.useState<string | null>(null);
 
-  // Initialize or reset form when booking changes
+  // Clean up pending timeout on unmount
   React.useEffect(() => {
-    if (booking) {
+    return () => {
+      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    };
+  }, []);
+
+  // Initialize or reset form whenever modal opens or booking changes
+  React.useEffect(() => {
+    if (open && booking) {
+      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
       if (booking.existingLog) {
         setTitle(booking.existingLog.title || "");
-        setActualHoursUsed(booking.existingLog.actualHoursUsed || 2);
+        setActualHoursText(String(booking.existingLog.actualHoursUsed || 2));
         setProtocolSummary(booking.existingLog.protocolSummary || "");
         setObservations(booking.existingLog.observations || "");
+        // Avoid duplicating cleanup notes already stored inside observations
+        setCleanupNotes("");
       } else {
-        // Derive default title and hours from scheduled duration
         const start = new Date(booking.startTime);
         const end = new Date(booking.endTime);
-        const diffHours = Math.max(0.5, Math.round(((end.getTime() - start.getTime()) / (1000 * 60 * 60)) * 10) / 10);
+        const diffHours = Math.max(
+          0.5,
+          Math.round(((end.getTime() - start.getTime()) / (1000 * 60 * 60)) * 10) / 10
+        );
 
         setTitle(`Experimental Run: ${booking.equipmentName}`);
-        setActualHoursUsed(diffHours);
+        setActualHoursText(String(diffHours));
         setProtocolSummary(booking.purpose ? `Protocol executed for: ${booking.purpose}` : "");
         setObservations("");
+        setCleanupNotes(DEFAULT_CLEANUP_NOTE);
       }
       setError(null);
       setSuccessMsg(null);
+      setSubmitting(false);
     }
-  }, [booking]);
+  }, [booking, open]);
 
   if (!booking) return null;
 
-  const startFormatted = new Date(booking.startTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  const endFormatted = new Date(booking.endTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const startFormatted = new Date(booking.startTime).toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  const endFormatted = new Date(booking.endTime).toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
   const dateFormatted = new Date(booking.startTime).toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
@@ -93,6 +117,14 @@ export function PostRunLogModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting || successMsg) return;
+
+    const parsedHours = Number.parseFloat(actualHoursText);
+    if (!Number.isFinite(parsedHours) || parsedHours < 0.05 || parsedHours > 24) {
+      setError("Please enter valid machine runtime hours (between 0.05 and 24).");
+      return;
+    }
+
     setError(null);
     setSuccessMsg(null);
     setSubmitting(true);
@@ -103,23 +135,23 @@ export function PostRunLogModal({
         title,
         protocolSummary,
         observations,
-        actualHoursUsed: Number(actualHoursUsed),
-        cleanupNotes,
+        actualHoursUsed: parsedHours,
+        cleanupNotes: cleanupNotes.trim() || undefined,
       });
 
       if (res.success) {
         setSuccessMsg(res.message || "Post-run log recorded successfully!");
-        setTimeout(() => {
+        closeTimerRef.current = setTimeout(() => {
           onOpenChange(false);
           router.refresh();
           if (onSuccess) onSuccess();
         }, 1200);
       } else {
         setError(res.error || "Failed to save post-run log.");
+        setSubmitting(false);
       }
     } catch {
       setError("An unexpected error occurred while saving work details.");
-    } finally {
       setSubmitting(false);
     }
   };
@@ -134,14 +166,20 @@ export function PostRunLogModal({
     >
       <form onSubmit={handleSubmit} className="space-y-5">
         {error && (
-          <div className="p-3.5 rounded-md border border-red-500/30 bg-red-500/10 text-xs text-red-600 dark:text-red-400 flex items-start gap-2">
+          <div
+            role="alert"
+            className="p-3.5 rounded-md border border-red-500/30 bg-red-500/10 text-xs text-red-600 dark:text-red-400 flex items-start gap-2"
+          >
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
             <span>{error}</span>
           </div>
         )}
 
         {successMsg && (
-          <div className="p-3.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-2">
+          <div
+            role="status"
+            className="p-3.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-2"
+          >
             <Check className="w-4 h-4 shrink-0" />
             <span className="font-semibold">{successMsg}</span>
           </div>
@@ -161,7 +199,9 @@ export function PostRunLogModal({
               <span>{dateFormatted}</span>
               <span>•</span>
               <Clock className="w-3.5 h-3.5" />
-              <span>{startFormatted} – {endFormatted}</span>
+              <span>
+                {startFormatted} – {endFormatted}
+              </span>
             </div>
           </div>
 
@@ -205,10 +245,11 @@ export function PostRunLogModal({
                 type="number"
                 step="0.1"
                 min="0.1"
+                max="24"
                 required
                 placeholder="e.g. 2.5"
-                value={actualHoursUsed}
-                onChange={(e) => setActualHoursUsed(parseFloat(e.target.value) || 0)}
+                value={actualHoursText}
+                onChange={(e) => setActualHoursText(e.target.value)}
                 className="text-xs h-9 font-mono bg-[var(--surface)]"
               />
             </div>
@@ -271,7 +312,7 @@ export function PostRunLogModal({
 
           <Button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || Boolean(successMsg)}
             className="text-xs h-9 px-5 rounded-md bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white shadow-xs"
           >
             {submitting ? (

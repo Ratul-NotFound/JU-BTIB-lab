@@ -86,18 +86,18 @@ export function FullscreenHero({
   }, [bannerImages, heroBgImage, heroBgImageAlt]);
 
   React.useEffect(() => {
-    if (heroSlides.length <= 1) return;
+    if (heroSlides.length <= 1 || shouldReduceMotion) return;
     const timer = setInterval(() => {
       setCurrentIndex((prev) => (prev + 1) % heroSlides.length);
     }, 6000);
 
     return () => clearInterval(timer);
-  }, [heroSlides.length]);
+  }, [heroSlides.length, shouldReduceMotion]);
 
   const easeCurve = [0.21, 0.47, 0.32, 0.98] as const;
 
   return (
-    <section className="relative w-full min-h-[calc(100svh-3.5rem)] sm:min-h-[calc(100vh-4.5rem)] flex items-center justify-center overflow-hidden border-b border-[var(--border)]">
+    <section className="relative w-full min-h-[calc(100svh-4rem)] sm:min-h-[calc(100dvh-4.5rem)] flex items-center justify-center overflow-hidden border-b border-[var(--border)]">
       {/* 1. Full-Bleed Multi-Image Crossfade Background */}
       <div className="absolute inset-0 z-0">
         {heroSlides.map((img, idx) => (
@@ -114,7 +114,7 @@ export function FullscreenHero({
               src={img.src}
               alt={img.alt}
               fill
-              priority
+              priority={idx === 0}
               sizes="100vw"
               className="object-cover object-center scale-[1.02] transition-transform duration-700"
             />

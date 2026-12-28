@@ -15,7 +15,14 @@ import {
   deleteEquipment,
 } from "@/server/actions/equipment";
 import { MediaPicker } from "@/components/admin/media-picker";
+import {
+  EQUIPMENT_DIVISIONS,
+  CHEMICAL_DIVISIONS,
+  isChemicalItem,
+} from "@/lib/equipment-utils";
 import { Edit2, Trash2, Microscope, FlaskConical, Filter } from "lucide-react";
+
+export { EQUIPMENT_DIVISIONS, CHEMICAL_DIVISIONS, isChemicalItem };
 
 export interface EquipmentItem {
   id: string;
@@ -25,44 +32,6 @@ export interface EquipmentItem {
   imageUrl?: string | null;
   order: number;
   published: boolean;
-}
-
-export const EQUIPMENT_DIVISIONS = [
-  "Bioprocess & Fermentation",
-  "Analytical Instrumentation",
-  "Microscopy & Cell Imaging",
-  "Molecular Biology & Electrophoresis",
-  "Centrifugation & Incubation",
-  "Sterilization & Cleanroom",
-  "Photobioreactors & Pilot Systems",
-];
-
-export const CHEMICAL_DIVISIONS = [
-  "Culture Media & Broths",
-  "Buffers & Analytical Salts",
-  "Fine Chemicals & Solvents",
-  "Enzymes & Biochemical Substrates",
-  "Antibiotics & Selective Agents",
-  "Stains, Dyes & Indicators",
-  "Molecular Biology Reagents",
-];
-
-export function isChemicalItem(category: string): boolean {
-  const lower = category.toLowerCase();
-  return (
-    lower.includes("chemical") ||
-    lower.includes("reagent") ||
-    lower.includes("media") ||
-    lower.includes("broth") ||
-    lower.includes("buffer") ||
-    lower.includes("solvent") ||
-    lower.includes("enzyme") ||
-    lower.includes("antibiotic") ||
-    lower.includes("stain") ||
-    lower.includes("dye") ||
-    lower.includes("salt") ||
-    CHEMICAL_DIVISIONS.some((d) => d.toLowerCase() === lower)
-  );
 }
 
 export function EquipmentClient({ initialData }: { initialData: EquipmentItem[] }) {
@@ -114,7 +83,7 @@ export function EquipmentClient({ initialData }: { initialData: EquipmentItem[] 
     setCustomCategory("");
     setDescription("");
     setImageUrl("");
-    setOrder(initialData.length + 1);
+    setOrder(data.length + 1);
     setPublished(true);
     setDialogOpen(true);
   };

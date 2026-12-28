@@ -66,15 +66,17 @@ function getCachedResearchAreaBySlug(slug: string) {
   const cacheKey = ["research-area-by-slug", slug];
   return unstable_cache(
     async () => {
-      return await db.researchArea.findUnique({
-        where: { slug },
+      return await db.researchArea.findFirst({
+        where: { slug, published: true },
         include: {
           projects: {
+            where: { project: { published: true } },
             include: {
               project: true,
             },
           },
           publications: {
+            where: { publication: { published: true } },
             include: {
               publication: true,
             },

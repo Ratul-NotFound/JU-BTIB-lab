@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   LayoutDashboard,
   FlaskConical,
@@ -44,7 +44,7 @@ const NAV_ITEMS = [
   { href: "/admin/blog", label: "News & Blog", icon: FileText },
   { href: "/admin/media", label: "Media Library", icon: FolderArchive },
   { href: "/admin/inbox", label: "Contact Inbox", icon: Inbox },
-  { href: "/admin/settings?tab=landing", label: "Landing Page Sections", icon: Sparkles },
+  { href: "/admin/landing", label: "Landing Page Sections", icon: Sparkles },
   { href: "/admin/settings", label: "Site Settings", icon: Settings },
   { href: "/admin/audit-logs", label: "Audit Logs", icon: ShieldAlert },
 ];
@@ -62,14 +62,8 @@ export function AdminSidebar({
 }: AdminSidebarProps = {}) {
   const pathname = usePathname();
   const router = useRouter();
-  const [currentTab, setCurrentTab] = React.useState<string | null>(null);
-
-  React.useEffect(() => {
-    if (typeof window !== "undefined") {
-      const params = new URLSearchParams(window.location.search);
-      setCurrentTab(params.get("tab"));
-    }
-  }, [pathname]);
+  const searchParams = useSearchParams();
+  const currentTab = searchParams.get("tab");
 
   if (pathname === "/admin/login") {
     return null;
@@ -97,12 +91,14 @@ export function AdminSidebar({
         <nav className="space-y-0.5">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
-            const isLandingSectionsItem = item.href === "/admin/settings?tab=landing";
+            const isLandingSectionsItem = item.href === "/admin/landing";
             const isSiteSettingsItem = item.href === "/admin/settings";
 
             let isActive = false;
             if (isLandingSectionsItem) {
-              isActive = pathname === "/admin/settings" && currentTab === "landing";
+              isActive =
+                pathname.startsWith("/admin/landing") ||
+                (pathname === "/admin/settings" && currentTab === "landing");
             } else if (isSiteSettingsItem) {
               isActive = pathname === "/admin/settings" && currentTab !== "landing";
             } else if (item.href === "/admin") {

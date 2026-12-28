@@ -11,7 +11,7 @@ import {
 import { ResearchGlyph } from "@/components/visuals/research-glyphs";
 
 export const metadata: Metadata = {
-  title: "Research Scope & Disciplines | BTIB Lab - Jahangirnagar University",
+  title: "Research Scope & Disciplines",
   description:
     "Explore the 8 multidisciplinary research divisions at BTIB Lab, Jahangirnagar University: Microbial Biotech, Bioprocess Engineering, Algae Photobioreactors, and more.",
 };

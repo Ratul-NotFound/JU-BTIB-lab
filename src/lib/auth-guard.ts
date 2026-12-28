@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { Role } from "@prisma/client";
+import { AccountStatus, Role } from "@prisma/client";
+import { redirect } from "next/navigation";
 
 export class AuthError extends Error {
   constructor(message: string, public statusCode = 401) {
@@ -9,21 +10,18 @@ export class AuthError extends Error {
   }
 }
 
-/**
- * Requires an authenticated user session and resolves verified database user.
- */
-export async function requireAuth() {
+async function resolveVerifiedUser() {
   const session = await auth();
-  if (!session?.user?.id && !session?.user?.email) {
+  if (!session?.user?.id) {
     throw new AuthError("Authentication required to perform this action.", 401);
   }
 
-  const dbUser = await db.user.findFirst({
-    where: {
-      OR: [
-        ...(session.user?.id ? [{ id: session.user.id }] : []),
-        ...(session.user?.email ? [{ email: session.user.email.toLowerCase().trim() }] : []),
-      ],
+  // Always resolve strictly by immutable user ID (never OR email)
+  const dbUser = await db.user.findUnique({
+    where: { id: session.user.id },
+    include: {
+      studentProfile: true,
+      facultyProfile: true,
     },
   });
 
@@ -31,17 +29,46 @@ export async function requireAuth() {
     throw new AuthError("User account not found. Please log in again.", 401);
   }
 
+  // Enforce immediate session revocation on password change, role change, or suspension
+  if (
+    typeof session.user.tokenVersion === "number" &&
+    dbUser.tokenVersion !== session.user.tokenVersion
+  ) {
+    throw new AuthError("Your session has expired. Please sign in again.", 401);
+  }
+
+  // Enforce live suspension checks on EVERY authenticated request
+  if (
+    dbUser.studentProfile?.status === AccountStatus.SUSPENDED ||
+    dbUser.facultyProfile?.status === AccountStatus.SUSPENDED
+  ) {
+    throw new AuthError(
+      "Your account has been suspended. Please contact the laboratory administration.",
+      403
+    );
+  }
+
+  return { session, dbUser };
+}
+
+/**
+ * Requires an authenticated, non-suspended user session with live DB verification.
+ */
+export async function requireAuth() {
+  const { session, dbUser } = await resolveVerifiedUser();
+
   return {
     ...session.user,
     id: dbUser.id,
     name: dbUser.name,
     email: dbUser.email,
     role: dbUser.role,
+    tokenVersion: dbUser.tokenVersion,
   };
 }
 
 /**
- * Requires a specific role.
+ * Requires a specific role verified live against PostgreSQL.
  */
 export async function requireRole(allowedRoles: Role[] = [Role.SUPER_ADMIN, Role.EDITOR]) {
   const user = await requireAuth();
@@ -54,29 +81,26 @@ export async function requireRole(allowedRoles: Role[] = [Role.SUPER_ADMIN, Role
 }
 
 /**
- * Requires an active, verified student profile in a single query.
+ * Server Component page guard for admin routes (live DB check, redirects safely on failure).
+ */
+export async function requireAdminPage(
+  allowedRoles: Role[] = [Role.SUPER_ADMIN, Role.EDITOR]
+) {
+  try {
+    return await requireRole(allowedRoles);
+  } catch (err) {
+    if (err instanceof AuthError && err.statusCode === 403) {
+      redirect("/admin");
+    }
+    redirect("/admin/login");
+  }
+}
+
+/**
+ * Requires an active, verified student profile (or Admin/Editor actor without auto-creating fake profiles).
  */
 export async function requireActiveStudent() {
-  const session = await auth();
-  if (!session?.user?.id && !session?.user?.email) {
-    throw new AuthError("Authentication required to perform this action.", 401);
-  }
-
-  const dbUser = await db.user.findFirst({
-    where: {
-      OR: [
-        ...(session.user?.id ? [{ id: session.user.id }] : []),
-        ...(session.user?.email ? [{ email: session.user.email.toLowerCase().trim() }] : []),
-      ],
-    },
-    include: {
-      studentProfile: true,
-    },
-  });
-
-  if (!dbUser) {
-    throw new AuthError("User account not found. Please log in again.", 401);
-  }
+  const { session, dbUser } = await resolveVerifiedUser();
 
   if (
     dbUser.role !== Role.STUDENT &&
@@ -92,30 +116,13 @@ export async function requireActiveStudent() {
     name: dbUser.name,
     email: dbUser.email,
     role: dbUser.role,
+    tokenVersion: dbUser.tokenVersion,
   };
 
-  let profile = dbUser.studentProfile;
+  const profile = dbUser.studentProfile;
 
-  // Super admins and editors bypass student verification check and auto-provision profile if needed
+  // Admins/Editors may perform actions without fabricating fake student profiles
   if (user.role === Role.SUPER_ADMIN || user.role === Role.EDITOR) {
-    if (!profile) {
-      const faculty = await db.facultyProfile.findFirst();
-      profile = await db.studentProfile.create({
-        data: {
-          userId: user.id,
-          studentId: "ADM-" + user.id.slice(-6).toUpperCase(),
-          program: "PHD",
-          department: "Department of Biotechnology & Genetic Engineering",
-          institution: "Jahangirnagar University",
-          sessionYear: "2023-2024",
-          batch: "Lead Investigator",
-          phone: "+880 1700-000000",
-          supervisorId: faculty?.id || null,
-          status: "ACTIVE",
-          thesisTitle: "Advanced Bioprocess Engineering & Lab Instrumentation",
-        },
-      });
-    }
     return { user, profile };
   }
 
@@ -123,9 +130,11 @@ export async function requireActiveStudent() {
     throw new AuthError("Student profile record not found.", 404);
   }
 
-  if (profile.status !== "ACTIVE") {
+  if (profile.status !== AccountStatus.ACTIVE) {
     throw new AuthError(
-      "Your student account is pending faculty or administrator approval. Once verified, equipment booking and logging will be unlocked.",
+      profile.status === AccountStatus.REJECTED
+        ? "Your student registration was declined. Please contact the laboratory administration."
+        : "Your student account is pending faculty or administrator approval. Once verified, equipment booking and logging will be unlocked.",
       403
     );
   }
@@ -134,32 +143,22 @@ export async function requireActiveStudent() {
 }
 
 /**
- * Requires a Faculty or Super Admin account in a single query.
+ * Requires an ACTIVE Faculty supervisor or Super Admin account verified live against DB.
  */
 export async function requireFacultyOrAdmin() {
-  const session = await auth();
-  if (!session?.user?.id && !session?.user?.email) {
-    throw new AuthError("Authentication required to perform this action.", 401);
-  }
-
-  const dbUser = await db.user.findFirst({
-    where: {
-      OR: [
-        ...(session.user?.id ? [{ id: session.user.id }] : []),
-        ...(session.user?.email ? [{ email: session.user.email.toLowerCase().trim() }] : []),
-      ],
-    },
-    include: {
-      facultyProfile: true,
-    },
-  });
-
-  if (!dbUser) {
-    throw new AuthError("User account not found. Please log in again.", 401);
-  }
+  const { session, dbUser } = await resolveVerifiedUser();
 
   if (dbUser.role !== Role.FACULTY && dbUser.role !== Role.SUPER_ADMIN) {
     throw new AuthError("Faculty or administrator access required.", 403);
+  }
+
+  if (dbUser.role === Role.FACULTY) {
+    if (!dbUser.facultyProfile || dbUser.facultyProfile.status !== AccountStatus.ACTIVE) {
+      throw new AuthError(
+        "Your faculty supervisor profile is not active. Please contact the laboratory administration.",
+        403
+      );
+    }
   }
 
   const user = {
@@ -168,6 +167,7 @@ export async function requireFacultyOrAdmin() {
     name: dbUser.name,
     email: dbUser.email,
     role: dbUser.role,
+    tokenVersion: dbUser.tokenVersion,
   };
 
   return { user, facultyProfile: dbUser.facultyProfile };

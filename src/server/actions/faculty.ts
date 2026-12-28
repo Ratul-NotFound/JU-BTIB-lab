@@ -1,8 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import crypto from "crypto";
 import { db } from "@/lib/db";
 import { requireRole, requireFacultyOrAdmin } from "@/lib/auth-guard";
+import { formatActionError } from "@/lib/action-error";
 import { Role, AccountStatus, MemberCategory } from "@prisma/client";
 import { invalidateCache, CACHE_TAGS } from "@/server/cache";
 import bcrypt from "bcryptjs";
@@ -17,24 +19,34 @@ function slugify(text: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
+function generateTemporaryPassword(): string {
+  // 16-char cryptographically random temporary credential
+  return `Btib!${crypto.randomBytes(9).toString("base64url")}`;
+}
+
 const createFacultySchema = z.object({
-  name: z.string().min(2, "Name must be at least 2 characters"),
-  email: z.string().email("Valid institutional email required"),
-  password: z.string().min(8, "Password must be at least 8 characters"),
-  designation: z.string().default("Professor"),
-  department: z.string().default("Department of Biotechnology & Genetic Engineering"),
-  institution: z.string().default("Jahangirnagar University"),
-  employeeId: z.string().optional(),
-  phone: z.string().optional(),
-  officeRoom: z.string().optional(),
-  researchFocus: z.string().optional(),
+  name: z.string().trim().min(2, "Name must be at least 2 characters").max(150),
+  email: z.string().trim().email("Valid institutional email required").max(255),
+  password: z
+    .string()
+    .min(8, "Password must be at least 8 characters")
+    .max(72, "Password cannot exceed 72 characters")
+    .optional()
+    .or(z.literal("")),
+  designation: z.string().max(150).default("Professor"),
+  department: z.string().max(200).default("Department of Biotechnology & Genetic Engineering"),
+  institution: z.string().max(200).default("Jahangirnagar University"),
+  employeeId: z.string().max(64).optional(),
+  phone: z.string().max(30).optional(),
+  officeRoom: z.string().max(100).optional(),
+  researchFocus: z.string().max(2000).optional(),
 });
 
 export type CreateFacultyInput = z.input<typeof createFacultySchema>;
 
 /**
- * Super Admin Generator: Directly provision a Faculty account for busy professors.
- * Automatically synchronizes with Public Team Roster so the professor appears on /team.
+ * Super Admin Generator: Directly provision a Faculty account.
+ * Generates a secure random password if blank and syncs with Public Team Roster.
  */
 export async function createFacultyAccountAction(input: CreateFacultyInput) {
   try {
@@ -42,18 +54,22 @@ export async function createFacultyAccountAction(input: CreateFacultyInput) {
     const validated = createFacultySchema.parse(input);
     const email = validated.email.toLowerCase().trim();
 
-    // Check if user exists
-    const existing = await db.user.findUnique({ where: { email } });
+    const existing = await db.user.findUnique({ where: { email }, select: { id: true } });
     if (existing) {
       return { success: false, error: "An account with this email address already exists." };
     }
 
-    const passwordHash = await bcrypt.hash(validated.password, 12);
+    const plainPassword =
+      validated.password && validated.password.trim().length >= 8
+        ? validated.password
+        : generateTemporaryPassword();
+
+    const passwordHash = await bcrypt.hash(plainPassword, 12);
 
     const faculty = await db.user.create({
       data: {
         email,
-        name: validated.name.trim(),
+        name: validated.name,
         passwordHash,
         role: Role.FACULTY,
         facultyProfile: {
@@ -74,18 +90,17 @@ export async function createFacultyAccountAction(input: CreateFacultyInput) {
       },
     });
 
-    // Auto-sync with Public Team Roster (TeamMember)
+    let syncedToTeam = false;
     try {
       const existingTeamMember = await db.teamMember.findFirst({
         where: { email: { equals: email, mode: "insensitive" } },
       });
 
       if (!existingTeamMember) {
-        let baseSlug = slugify(validated.name);
-        if (!baseSlug) baseSlug = `faculty-${Date.now()}`;
+        const baseSlug = slugify(validated.name) || `faculty-${Date.now()}`;
         let uniqueSlug = baseSlug;
         let counter = 1;
-        while (await db.teamMember.findUnique({ where: { slug: uniqueSlug } })) {
+        while (await db.teamMember.findUnique({ where: { slug: uniqueSlug }, select: { id: true } })) {
           uniqueSlug = `${baseSlug}-${counter++}`;
         }
 
@@ -99,7 +114,7 @@ export async function createFacultyAccountAction(input: CreateFacultyInput) {
         await db.teamMember.create({
           data: {
             slug: uniqueSlug,
-            name: validated.name.trim(),
+            name: validated.name,
             category: MemberCategory.PI_FACULTY,
             title: validated.designation,
             email,
@@ -111,7 +126,6 @@ export async function createFacultyAccountAction(input: CreateFacultyInput) {
           },
         });
       } else {
-        // Ensure category is PI_FACULTY
         await db.teamMember.update({
           where: { id: existingTeamMember.id },
           data: {
@@ -120,6 +134,7 @@ export async function createFacultyAccountAction(input: CreateFacultyInput) {
           },
         });
       }
+      syncedToTeam = true;
     } catch (syncError) {
       console.warn("Auto-sync to TeamMember warning:", syncError);
     }
@@ -136,7 +151,7 @@ export async function createFacultyAccountAction(input: CreateFacultyInput) {
           createdFor: faculty.name,
           email: faculty.email,
           designation: validated.designation,
-          syncedToTeam: true,
+          syncedToTeam,
         },
       },
     });
@@ -152,32 +167,44 @@ export async function createFacultyAccountAction(input: CreateFacultyInput) {
 
     return {
       success: true,
-      message: `Faculty account for ${faculty.name} provisioned successfully and synchronized with Public Team Roster.`,
+      message: `Faculty account for ${faculty.name} provisioned successfully${syncedToTeam ? " and synchronized with Public Team Roster" : ""}.`,
+      generatedPassword: plainPassword,
       faculty,
     };
   } catch (error: unknown) {
-    console.error("Create faculty account error:", error);
-    if (error instanceof z.ZodError) {
-      return { success: false, error: error.errors[0]?.message || "Validation failed." };
-    }
-    const msg = error instanceof Error ? error.message : "Failed to create faculty account.";
-    return { success: false, error: msg };
+    return {
+      success: false,
+      error: formatActionError(error, "Failed to create faculty account."),
+    };
   }
 }
 
 /**
- * Super Admin Action: One-click bi-directional synchronization between FacultyProfile and TeamMember.
- * Ensures every active faculty supervisor has a matching Public Team profile (PI_FACULTY).
+ * Super Admin Action: Bi-directional O(F + T) synchronization between FacultyProfile and TeamMember.
  */
 export async function syncAllFacultyWithTeamAction() {
   try {
-    await requireRole([Role.SUPER_ADMIN]);
-    const activeFaculty = await db.facultyProfile.findMany({
-      where: { status: AccountStatus.ACTIVE },
-      include: { user: true },
-    });
+    const adminUser = await requireRole([Role.SUPER_ADMIN]);
+    const [activeFaculty, allTeamMembers] = await Promise.all([
+      db.facultyProfile.findMany({
+        where: { status: AccountStatus.ACTIVE },
+        include: { user: { select: { name: true, email: true } } },
+      }),
+      db.teamMember.findMany({
+        select: { id: true, name: true, email: true, slug: true, category: true, title: true },
+      }),
+    ]);
 
-    const allTeamMembers = await db.teamMember.findMany();
+    const byEmail = new Map<string, (typeof allTeamMembers)[number]>();
+    const byName = new Map<string, (typeof allTeamMembers)[number]>();
+    const usedSlugs = new Set<string>();
+
+    for (const tm of allTeamMembers) {
+      usedSlugs.add(tm.slug);
+      if (tm.email) byEmail.set(tm.email.toLowerCase().trim(), tm);
+      byName.set(tm.name.toLowerCase().trim(), tm);
+    }
+
     let syncedCount = 0;
     let createdCount = 0;
 
@@ -185,15 +212,9 @@ export async function syncAllFacultyWithTeamAction() {
       const facEmail = fp.user.email.toLowerCase().trim();
       const facName = fp.user.name.trim();
 
-      // Find matching member by email or name
-      const match = allTeamMembers.find(
-        (tm) =>
-          (tm.email && tm.email.toLowerCase().trim() === facEmail) ||
-          tm.name.toLowerCase().trim() === facName.toLowerCase()
-      );
+      const match = byEmail.get(facEmail) || byName.get(facName.toLowerCase());
 
       if (match) {
-        // Ensure category is PI_FACULTY and email is current
         const needsUpdate =
           match.category !== MemberCategory.PI_FACULTY ||
           match.email?.toLowerCase().trim() !== facEmail;
@@ -210,14 +231,13 @@ export async function syncAllFacultyWithTeamAction() {
           syncedCount++;
         }
       } else {
-        // Create matching public TeamMember record
-        let baseSlug = slugify(facName);
-        if (!baseSlug) baseSlug = `faculty-${Date.now()}`;
+        const baseSlug = slugify(facName) || `faculty-${Date.now()}`;
         let uniqueSlug = baseSlug;
         let counter = 1;
-        while (await db.teamMember.findUnique({ where: { slug: uniqueSlug } })) {
+        while (usedSlugs.has(uniqueSlug)) {
           uniqueSlug = `${baseSlug}-${counter++}`;
         }
+        usedSlugs.add(uniqueSlug);
 
         await db.teamMember.create({
           data: {
@@ -241,6 +261,17 @@ export async function syncAllFacultyWithTeamAction() {
       }
     }
 
+    await db.auditLog.create({
+      data: {
+        userId: adminUser.id,
+        userName: adminUser.name,
+        userEmail: adminUser.email,
+        action: "UPDATE",
+        entity: "FacultyProfile",
+        details: { action: "SYNC_FACULTY_TEAM", createdCount, syncedCount },
+      },
+    });
+
     invalidateCache(CACHE_TAGS.TEAM);
     revalidatePath("/admin/faculty");
     revalidatePath("/admin/team");
@@ -251,18 +282,20 @@ export async function syncAllFacultyWithTeamAction() {
       message: `Sync successful! ${createdCount} public profile(s) created, ${syncedCount} profile(s) updated, and all active faculty supervisors verified.`,
     };
   } catch (error: unknown) {
-    console.error("Sync faculty with team error:", error);
-    const msg = error instanceof Error ? error.message : "Failed to sync faculty with team.";
-    return { success: false, error: msg };
+    return {
+      success: false,
+      error: formatActionError(error, "Failed to sync faculty with team."),
+    };
   }
 }
 
 /**
- * Super Admin Action: Provision a Faculty Supervisor Portal account from an existing TeamMember.
+ * Super Admin Action: Provision a Faculty Supervisor Portal account from an existing TeamMember
+ * with a cryptographically random one-time temporary password (never hardcoded).
  */
 export async function provisionFacultyFromTeamMemberAction(teamMemberId: string) {
   try {
-    await requireRole([Role.SUPER_ADMIN]);
+    const adminUser = await requireRole([Role.SUPER_ADMIN]);
     const member = await db.teamMember.findUnique({
       where: { id: teamMemberId },
     });
@@ -280,31 +313,38 @@ export async function provisionFacultyFromTeamMemberAction(teamMemberId: string)
     });
 
     if (existingUser?.facultyProfile) {
-      return { success: false, error: "A faculty supervisor account already exists for this email." };
+      return {
+        success: false,
+        error: "A faculty supervisor account already exists for this email.",
+      };
     }
 
-    const defaultPassword = "BtibFaculty@2026";
-    const passwordHash = await bcrypt.hash(defaultPassword, 12);
+    const tempPassword = generateTemporaryPassword();
+    const passwordHash = await bcrypt.hash(tempPassword, 12);
+    let provisionedUserId: string;
 
     if (existingUser) {
-      await db.facultyProfile.create({
-        data: {
-          userId: existingUser.id,
-          designation: member.title || "Professor",
-          department: "Department of Biotechnology & Genetic Engineering",
-          institution: "Jahangirnagar University",
-          researchFocus: member.bio || (member.interests && member.interests.join(", ")) || null,
-          status: AccountStatus.ACTIVE,
-        },
-      });
-      if (existingUser.role !== Role.SUPER_ADMIN) {
-        await db.user.update({
-          where: { id: existingUser.id },
-          data: { role: Role.FACULTY },
+      await db.$transaction(async (tx) => {
+        await tx.facultyProfile.create({
+          data: {
+            userId: existingUser.id,
+            designation: member.title || "Professor",
+            department: "Department of Biotechnology & Genetic Engineering",
+            institution: "Jahangirnagar University",
+            researchFocus: member.bio || (member.interests && member.interests.join(", ")) || null,
+            status: AccountStatus.ACTIVE,
+          },
         });
-      }
+        if (existingUser.role !== Role.SUPER_ADMIN) {
+          await tx.user.update({
+            where: { id: existingUser.id },
+            data: { role: Role.FACULTY, tokenVersion: { increment: 1 } },
+          });
+        }
+      });
+      provisionedUserId = existingUser.id;
     } else {
-      await db.user.create({
+      const created = await db.user.create({
         data: {
           email,
           name: member.name,
@@ -315,13 +355,33 @@ export async function provisionFacultyFromTeamMemberAction(teamMemberId: string)
               designation: member.title || "Professor",
               department: "Department of Biotechnology & Genetic Engineering",
               institution: "Jahangirnagar University",
-              researchFocus: member.bio || (member.interests && member.interests.join(", ")) || null,
+              researchFocus:
+                member.bio || (member.interests && member.interests.join(", ")) || null,
               status: AccountStatus.ACTIVE,
             },
           },
         },
+        select: { id: true },
       });
+      provisionedUserId = created.id;
     }
+
+    await db.auditLog.create({
+      data: {
+        userId: adminUser.id,
+        userName: adminUser.name,
+        userEmail: adminUser.email,
+        action: "CREATE",
+        entity: "FacultyProfile",
+        entityId: provisionedUserId,
+        details: {
+          action: "PROVISION_FROM_TEAM",
+          teamMemberId,
+          email,
+          existingUserUpgraded: Boolean(existingUser),
+        },
+      },
+    });
 
     invalidateCache(CACHE_TAGS.TEAM);
     revalidatePath("/admin/faculty");
@@ -330,21 +390,51 @@ export async function provisionFacultyFromTeamMemberAction(teamMemberId: string)
 
     return {
       success: true,
-      message: `Supervisor portal account provisioned for ${member.name}. Login: ${email} | Initial Password: ${defaultPassword}`,
+      message: existingUser
+        ? `Supervisor portal access enabled for existing user ${member.name} (${email}).`
+        : `Supervisor portal account provisioned for ${member.name}. Login: ${email} | Temporary Password: ${tempPassword} (please ask them to change it after first sign-in)`,
     };
   } catch (error: unknown) {
-    console.error("Provision faculty from team error:", error);
-    const msg = error instanceof Error ? error.message : "Failed to provision faculty account.";
-    return { success: false, error: msg };
+    return {
+      success: false,
+      error: formatActionError(error, "Failed to provision faculty account."),
+    };
   }
 }
 
 /**
- * Get active faculty list for Student registration supervisor selector & admin display,
- * enriched with linked public TeamMember details (photoUrl, slug, published status).
+ * Public minimal faculty selector for `/register` (exposes ONLY id, name, designation).
+ */
+export async function getPublicFacultySupervisors() {
+  try {
+    const faculty = await db.facultyProfile.findMany({
+      where: { status: AccountStatus.ACTIVE },
+      select: {
+        id: true,
+        designation: true,
+        user: { select: { name: true } },
+      },
+      orderBy: [{ designation: "asc" }, { user: { name: "asc" } }],
+    });
+
+    return faculty.map((f) => ({
+      id: f.id,
+      name: f.user.name,
+      designation: f.designation,
+    }));
+  } catch (error) {
+    console.error("Error fetching public faculty supervisors:", error);
+    return [];
+  }
+}
+
+/**
+ * Admin-guarded active faculty directory enriched with public TeamMember links (O(F + T)).
  */
 export async function getActiveFacultyList() {
   try {
+    await requireRole([Role.SUPER_ADMIN, Role.EDITOR]);
+
     const [faculty, teamMembers] = await Promise.all([
       db.facultyProfile.findMany({
         where: { status: AccountStatus.ACTIVE },
@@ -355,6 +445,7 @@ export async function getActiveFacultyList() {
         orderBy: [{ designation: "asc" }, { user: { name: "asc" } }],
       }),
       db.teamMember.findMany({
+        where: { category: MemberCategory.PI_FACULTY },
         select: {
           id: true,
           name: true,
@@ -367,14 +458,17 @@ export async function getActiveFacultyList() {
       }),
     ]);
 
+    const byEmail = new Map<string, (typeof teamMembers)[number]>();
+    const byName = new Map<string, (typeof teamMembers)[number]>();
+    for (const tm of teamMembers) {
+      if (tm.email) byEmail.set(tm.email.toLowerCase().trim(), tm);
+      byName.set(tm.name.toLowerCase().trim(), tm);
+    }
+
     return faculty.map((f) => {
       const facEmail = f.user.email.toLowerCase().trim();
       const facName = f.user.name.toLowerCase().trim();
-      const matched = teamMembers.find(
-        (tm) =>
-          (tm.email && tm.email.toLowerCase().trim() === facEmail) ||
-          tm.name.toLowerCase().trim() === facName
-      );
+      const matched = byEmail.get(facEmail) || byName.get(facName);
 
       return {
         id: f.id,
@@ -415,20 +509,18 @@ export async function getFacultyDashboardDataAction() {
     }
 
     const [supervisedStudents, pendingStudents, recentBookings, pendingLogs] = await Promise.all([
-      // 1. My Supervised Students
       db.studentProfile.findMany({
         where: facultyId ? { supervisorId: facultyId } : {},
         include: { user: { select: { name: true, email: true } } },
         orderBy: { createdAt: "desc" },
+        take: 100,
       }),
-      // 2. Pending student verification count
       db.studentProfile.count({
         where: {
           status: AccountStatus.PENDING_APPROVAL,
           ...(facultyId ? { supervisorId: facultyId } : {}),
         },
       }),
-      // 3. Recent equipment bookings by my scholars
       db.equipmentBooking.findMany({
         where: facultyId ? { studentProfile: { supervisorId: facultyId } } : {},
         include: {
@@ -438,7 +530,6 @@ export async function getFacultyDashboardDataAction() {
         orderBy: { startTime: "desc" },
         take: 10,
       }),
-      // 4. Experiment logs needing verification
       db.experimentLog.findMany({
         where: {
           verifiedAt: null,
@@ -463,7 +554,9 @@ export async function getFacultyDashboardDataAction() {
       },
     };
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : "Failed to load faculty dashboard.";
-    return { success: false, error: msg };
+    return {
+      success: false,
+      error: formatActionError(error, "Failed to load faculty dashboard."),
+    };
   }
 }

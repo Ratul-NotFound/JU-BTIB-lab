@@ -4,22 +4,27 @@ import { unstable_cache } from "next/cache";
 import { cache } from "react";
 import { CACHE_TAGS } from "@/lib/cache-tags";
 
-function getCachedBlogPosts(
-  categorySlug?: string,
-  tagSlug?: string,
-  limit?: number
-) {
+function isPostPubliclyLive(post: { status: PostStatus; publishedAt: Date | string | null }): boolean {
+  const now = Date.now();
+  if (post.status === PostStatus.PUBLISHED) {
+    return !post.publishedAt || new Date(post.publishedAt).getTime() <= now;
+  }
+  if (post.status === PostStatus.SCHEDULED) {
+    return Boolean(post.publishedAt && new Date(post.publishedAt).getTime() <= now);
+  }
+  return false;
+}
+
+function getCachedPublicBlogCandidates(categorySlug?: string, tagSlug?: string) {
   const cacheKey = [
-    "blog-posts-list",
+    "blog-posts-public-candidates",
     categorySlug ?? "any",
     tagSlug ?? "any",
-    limit?.toString() ?? "unlimited",
   ];
   return unstable_cache(
     async () => {
       const where: Prisma.BlogPostWhereInput = {
-        status: PostStatus.PUBLISHED,
-        publishedAt: { lte: new Date() },
+        status: { in: [PostStatus.PUBLISHED, PostStatus.SCHEDULED] },
       };
 
       if (categorySlug) {
@@ -36,8 +41,8 @@ function getCachedBlogPosts(
 
       return await db.blogPost.findMany({
         where,
-        orderBy: { publishedAt: "desc" },
-        take: limit,
+        orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
+        take: 200,
         include: {
           category: true,
           tags: {
@@ -68,6 +73,7 @@ function getCachedAdminBlogPosts(status?: PostStatus, categorySlug?: string) {
       return await db.blogPost.findMany({
         where,
         orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
+        take: 250,
         include: {
           category: true,
           tags: {
@@ -120,8 +126,8 @@ export const getBlogPosts = cache(async function getBlogPosts(options?: {
 
       return await db.blogPost.findMany({
         where,
-        orderBy: { publishedAt: "desc" },
-        take: options?.limit,
+        orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
+        take: options?.limit ?? 200,
         include: {
           category: true,
           tags: {
@@ -131,11 +137,13 @@ export const getBlogPosts = cache(async function getBlogPosts(options?: {
       });
     }
 
-    return await getCachedBlogPosts(
+    // Filter live published/scheduled posts dynamically after cache read so scheduled posts go live on time
+    const candidates = await getCachedPublicBlogCandidates(
       options?.categorySlug,
-      options?.tagSlug,
-      options?.limit
+      options?.tagSlug
     );
+    const live = candidates.filter((p) => isPostPubliclyLive(p));
+    return options?.limit ? live.slice(0, options.limit) : live;
   } catch (error) {
     console.error("Error fetching blog posts:", error);
     return [];
@@ -166,7 +174,11 @@ function getCachedBlogPostBySlug(slug: string) {
 
 export const getBlogPostBySlug = cache(async function getBlogPostBySlug(slug: string) {
   try {
-    return await getCachedBlogPostBySlug(slug);
+    const post = await getCachedBlogPostBySlug(slug);
+    if (!post || !isPostPubliclyLive(post)) {
+      return null;
+    }
+    return post;
   } catch (error) {
     console.error(`Error fetching blog post by slug ${slug}:`, error);
     return null;

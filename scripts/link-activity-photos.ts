@@ -128,4 +128,13 @@ async function main() {
   }
 }
 
-main().catch(console.error);
+main()
+  .then(async () => {
+    await db.$disconnect();
+    process.exit(0);
+  })
+  .catch(async (err) => {
+    console.error(err);
+    await db.$disconnect();
+    process.exit(1);
+  });

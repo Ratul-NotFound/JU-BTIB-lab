@@ -46,8 +46,14 @@ export async function updateActivity(id: string, input: Partial<ActivityInput>) 
     const updated = await db.activity.update({
       where: { id },
       data: {
-        ...validated,
-        ...(validated.bodyHtml !== undefined && {
+        ...(input.title !== undefined && { title: validated.title }),
+        ...(input.slug !== undefined && { slug: validated.slug }),
+        ...(input.type !== undefined && { type: validated.type }),
+        ...(input.date !== undefined && { date: validated.date }),
+        ...(input.location !== undefined && { location: validated.location }),
+        ...(input.coverImage !== undefined && { coverImage: validated.coverImage }),
+        ...(input.published !== undefined && { published: validated.published }),
+        ...(input.bodyHtml !== undefined && {
           bodyHtml: validated.bodyHtml ? sanitizeRichHtml(validated.bodyHtml) : null,
         }),
       },

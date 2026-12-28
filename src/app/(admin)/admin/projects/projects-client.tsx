@@ -110,8 +110,6 @@ export function ProjectsClient({
           featured,
           published,
           areaIds: selectedAreaIds,
-          teamMemberIds: [],
-          order: 0,
         });
         toast("Project updated successfully", "success");
       } else {

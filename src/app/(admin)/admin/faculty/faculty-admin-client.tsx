@@ -59,10 +59,10 @@ export function FacultyAdminClient({ initialFaculty }: FacultyAdminClientProps) 
     setFacultyList(initialFaculty);
   }, [initialFaculty]);
 
-  // Form State
+  // Form State (blank password auto-generates a secure random temporary password on the server)
   const [name, setName] = React.useState("");
   const [email, setEmail] = React.useState("");
-  const [password, setPassword] = React.useState("BtibFaculty@2026");
+  const [password, setPassword] = React.useState("");
   const [designation, setDesignation] = React.useState("Professor");
   const [department, setDepartment] = React.useState("Department of Biotechnology & Genetic Engineering");
   const [officeRoom, setOfficeRoom] = React.useState("");
@@ -120,10 +120,13 @@ export function FacultyAdminClient({ initialFaculty }: FacultyAdminClientProps) 
       if (!res.success) {
         setError(res.error || "Failed to create faculty account.");
       } else {
-        setSuccessCreds({ email, pass: password });
+        setSuccessCreds({
+          email,
+          pass: (res as { generatedPassword?: string }).generatedPassword || password,
+        });
         setName("");
         setEmail("");
-        setPassword("BtibFaculty@2026");
+        setPassword("");
         setOfficeRoom("");
         setPhone("");
         setEmployeeId("");
@@ -284,6 +287,16 @@ export function FacultyAdminClient({ initialFaculty }: FacultyAdminClientProps) 
           <p className="text-xs text-emerald-700 dark:text-emerald-300">
             Send these credentials to the professor. They can log in immediately at <span className="font-mono">/login</span> to access their Faculty Portal.
           </p>
+        </div>
+      )}
+
+      {error && !showGenerator && (
+        <div
+          role="alert"
+          className="p-4 rounded bg-red-500/10 border border-red-500/20 text-red-600 text-xs flex items-center gap-2"
+        >
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{error}</span>
         </div>
       )}
 

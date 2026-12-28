@@ -4,7 +4,7 @@ import { getActivities } from "@/server/queries/activities";
 import { ActivitiesListClient } from "./activities-client";
 
 export const metadata: Metadata = {
-  title: "Activities, Events & Milestones | BTIB Lab - Jahangirnagar University",
+  title: "Activities, Events & Milestones",
   description:
     "Explore recent events, national achievements, field expeditions, symposia, and academic milestones from BTIB Lab at Jahangirnagar University.",
 };

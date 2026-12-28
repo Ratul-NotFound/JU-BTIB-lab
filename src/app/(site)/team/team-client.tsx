@@ -130,7 +130,7 @@ function TeamMemberCard({
               </p>
             )}
 
-            <div className="flex items-center justify-between text-[10.5px] sm:text-xs font-semibold text-[var(--brand-primary)] group-hover:text-[var(--brand-accent)] transition-colors pt-0.5">
+            <div className="flex items-center justify-between text-[10.5px] sm:text-xs font-semibold text-[var(--brand-primary)] group-hover:text-[var(--brand-primary-hover)] transition-colors pt-0.5">
               <span>{isTeacher || isDirector ? "Faculty Profile" : "View Profile"}</span>
               <ArrowRight className="w-3 h-3 sm:w-3.5 sm:h-3.5 transition-transform duration-300 group-hover:translate-x-1" />
             </div>
@@ -192,6 +192,9 @@ export function TeamClient({ members = [] }: { members?: TeamMemberData[] }) {
 
   // 4. Ph.D. Scholars
   const phds = safeMembers.filter((m) => m.category === MemberCategory.PHD);
+
+  // 4b. M.Phil. Researchers
+  const mphils = safeMembers.filter((m) => m.category === MemberCategory.MPHIL);
 
   // 5. M.Sc. Researchers
   const mscs = safeMembers.filter((m) => m.category === MemberCategory.MSC);
@@ -305,6 +308,28 @@ export function TeamClient({ members = [] }: { members?: TeamMemberData[] }) {
             {phds.map((scholar) => (
               <StaggerItem key={scholar.id} yOffset={20}>
                 <TeamMemberCard member={scholar} badgeText="Ph.D. Scholar" />
+              </StaggerItem>
+            ))}
+          </StaggerContainer>
+        </section>
+      )}
+
+      {/* 4b. TIER 4b: M.PHIL. RESEARCHERS                                    */}
+      {mphils.length > 0 && (
+        <section className="space-y-3 sm:space-y-6">
+          <TierHeader
+            title="M.Phil."
+            highlight="Researchers"
+            subtitle="Master of Philosophy scholars conducting specialized bioprocess and molecular research."
+          />
+          <StaggerContainer
+            staggerDelay={0.06}
+            delayChildren={0.04}
+            className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-6 max-w-5xl mx-auto"
+          >
+            {mphils.map((scholar) => (
+              <StaggerItem key={scholar.id} yOffset={20}>
+                <TeamMemberCard member={scholar} badgeText="M.Phil. Researcher" />
               </StaggerItem>
             ))}
           </StaggerContainer>

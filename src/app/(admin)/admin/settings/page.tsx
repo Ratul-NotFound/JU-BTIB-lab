@@ -1,63 +1,52 @@
-import {
-  getSiteSettings,
-  getContentBlocks,
-  getLandingPillarsSection,
-  getHomepageSections,
-  getAboutMilestonesSection,
-  getAboutAchievementsSection,
-  getAboutFacilitiesSection,
-  getResearchCapabilitiesSection,
-  getFacultyLeadershipSection,
-  getLiquidTreeInnovationSection,
-} from "@/server/queries/settings";
+import { redirect } from "next/navigation";
+import { requireAdminPage } from "@/lib/auth-guard";
+import { Role } from "@prisma/client";
+import { getSiteSettings, getContentBlocks } from "@/server/queries/settings";
 import { SettingsClient } from "./settings-client";
 
 export const dynamic = "force-dynamic";
+
+const LANDING_TAB_REDIRECTS: Record<string, string> = {
+  landing: "/admin/landing?page=home",
+  home: "/admin/landing?page=home",
+  about: "/admin/landing?page=about",
+  research_page: "/admin/landing?page=research",
+  innovation: "/admin/landing?page=research",
+  leadership: "/admin/landing?page=leadership",
+};
 
 export default async function AdminSettingsPage({
   searchParams,
 }: {
   searchParams?: Promise<{ tab?: string }>;
 }) {
+  const user = await requireAdminPage([Role.SUPER_ADMIN, Role.EDITOR]);
   const resolvedParams = searchParams ? await searchParams : undefined;
-  const [
-    settings,
-    blocks,
-    landingPillars,
-    homepageSections,
-    aboutMilestones,
-    aboutAchievements,
-    aboutFacilities,
-    researchCapabilities,
-    leadership,
-    liquidTree,
-  ] = await Promise.all([
+  const rawTab = resolvedParams?.tab;
+
+  if (rawTab && LANDING_TAB_REDIRECTS[rawTab]) {
+    redirect(LANDING_TAB_REDIRECTS[rawTab]);
+  }
+
+  const normalizedTab =
+    rawTab === "imagery" || rawTab === "branding"
+      ? "branding"
+      : rawTab === "security"
+      ? "security"
+      : "profile";
+
+  const [settings, blocks] = await Promise.all([
     getSiteSettings(),
     getContentBlocks(),
-    getLandingPillarsSection(),
-    getHomepageSections(),
-    getAboutMilestonesSection(),
-    getAboutAchievementsSection(),
-    getAboutFacilitiesSection(),
-    getResearchCapabilitiesSection(),
-    getFacultyLeadershipSection(),
-    getLiquidTreeInnovationSection(),
   ]);
 
   return (
-    <div className="p-6 md:p-8 max-w-7xl mx-auto">
+    <div className="p-4 sm:p-6 md:p-8 max-w-7xl mx-auto">
       <SettingsClient
         initialSettings={settings}
         initialBlocks={blocks}
-        initialLandingPillars={landingPillars}
-        initialHomepageSections={homepageSections}
-        initialAboutMilestones={aboutMilestones}
-        initialAboutAchievements={aboutAchievements}
-        initialAboutFacilities={aboutFacilities}
-        initialResearchCapabilities={researchCapabilities}
-        initialLeadership={leadership}
-        initialLiquidTree={liquidTree}
-        initialTab={resolvedParams?.tab}
+        userRole={user.role}
+        initialTab={normalizedTab}
       />
     </div>
   );

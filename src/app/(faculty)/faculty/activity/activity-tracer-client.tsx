@@ -54,6 +54,9 @@ interface ActivityTracerProps {
 export function ActivityTracerClient({ logs: initialLogs, facultyName }: ActivityTracerProps) {
   const router = useRouter();
   const [logs, setLogs] = React.useState<LogTraceItem[]>(initialLogs);
+  React.useEffect(() => {
+    setLogs(initialLogs);
+  }, [initialLogs]);
   const [searchQuery, setSearchQuery] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState<"ALL" | "PENDING" | "VERIFIED">("ALL");
   const [signingId, setSigningId] = React.useState<string | null>(null);

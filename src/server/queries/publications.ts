@@ -70,15 +70,20 @@ function getCachedPublications(
       return await db.publication.findMany({
         where,
         orderBy: [{ year: "desc" }, { createdAt: "desc" }],
+        take: 300,
         include: {
           areas: {
             include: {
-              researchArea: true,
+              researchArea: {
+                select: { id: true, slug: true, title: true },
+              },
             },
           },
           teamMembers: {
             include: {
-              teamMember: true,
+              teamMember: {
+                select: { id: true, slug: true, name: true },
+              },
             },
           },
         },
@@ -97,6 +102,7 @@ function getCachedAdminPublications() {
     async () => {
       return await db.publication.findMany({
         orderBy: [{ year: "desc" }, { createdAt: "desc" }],
+        take: 400,
         include: {
           areas: {
             include: {
@@ -128,11 +134,17 @@ export const getPublications = cache(async function getPublications(options?: {
   includeUnpublished?: boolean;
 }) {
   try {
-    if (options?.includeUnpublished && !options?.search && !options?.year && !options?.type && !options?.areaSlug && !options?.featuredOnly) {
+    if (
+      options?.includeUnpublished &&
+      !options?.search &&
+      !options?.year &&
+      !options?.type &&
+      !options?.areaSlug &&
+      !options?.featuredOnly
+    ) {
       return await getCachedAdminPublications();
     }
 
-    // If searching or requesting unpublished drafts with filters, query database directly
     if (options?.includeUnpublished || options?.search) {
       const where: Prisma.PublicationWhereInput = {};
 
@@ -173,6 +185,7 @@ export const getPublications = cache(async function getPublications(options?: {
       return await db.publication.findMany({
         where,
         orderBy: [{ year: "desc" }, { createdAt: "desc" }],
+        take: 300,
         include: {
           areas: {
             include: {
@@ -203,23 +216,16 @@ export const getPublications = cache(async function getPublications(options?: {
 function getCachedPublicationsTimeline() {
   return unstable_cache(
     async () => {
-      const publications = await db.publication.findMany({
+      const grouped = await db.publication.groupBy({
+        by: ["year"],
         where: { published: true },
-        select: { year: true },
+        _count: { year: true },
+        orderBy: { year: "asc" },
       });
 
-      const yearCounts: Record<number, number> = {};
-      for (const pub of publications) {
-        yearCounts[pub.year] = (yearCounts[pub.year] || 0) + 1;
-      }
-
-      const sortedYears = Object.keys(yearCounts)
-        .map(Number)
-        .sort((a, b) => a - b);
-
-      return sortedYears.map((year) => ({
-        year,
-        count: yearCounts[year],
+      return grouped.map((g) => ({
+        year: g.year,
+        count: g._count.year,
       }));
     },
     ["publications-timeline"],

@@ -6,7 +6,7 @@ import { getSiteSettings } from "@/server/queries/settings";
 import { ContactForm } from "./contact-form";
 
 export const metadata: Metadata = {
-  title: "Contact & Institutional Location | BTIB Lab - Jahangirnagar University",
+  title: "Contact & Institutional Location",
   description:
     "Get in touch with the Bioresources Technology and Industrial Biotechnology Laboratory at Jahangirnagar University, Savar, Dhaka-1342.",
 };
@@ -73,7 +73,7 @@ export default async function ContactPage() {
             {/* Campus Image Header */}
             <div className="relative aspect-[2.1/1] sm:aspect-[16/9] rounded-md overflow-hidden border border-[var(--border)]">
               <Image
-                src={settings?.heritageCampusImage || "https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&w=800&q=80"}
+                src={settings?.heritageCampusImage || "/images/ju-lake.jpg"}
                 alt="Jahangirnagar University Campus grounds"
                 fill
                 className="object-cover"
@@ -106,7 +106,7 @@ export default async function ContactPage() {
                     <br />
                     {settings?.departmentName || "Department of Biotechnology & Genetic Engineering"}
                     <br />
-                    Faculty of Mathematical & Physical Sciences
+                    Faculty of Biological Sciences
                     <br />
                     {settings?.institutionName || "Jahangirnagar University"}, {settings?.address || "Savar, Dhaka-1342, Bangladesh"}
                   </p>

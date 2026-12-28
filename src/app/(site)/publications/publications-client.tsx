@@ -164,7 +164,7 @@ export function PublicationsClient({
 
       {/* Publications List */}
       <StaggerContainer
-        key={`${selectedYear}-${selectedType}-${search}`}
+        key={`${selectedYear}-${selectedType}`}
         staggerDelay={0.05}
         delayChildren={0.03}
         className="space-y-3 sm:space-y-4"
@@ -219,6 +219,30 @@ export function PublicationsClient({
                           <ExternalLink className="w-3 h-3" />
                         </a>
                       )}
+
+                      {!pub.doi && pub.url && (
+                        <a
+                          href={pub.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 sm:px-3 sm:py-1 rounded text-[10px] sm:text-xs font-mono border border-[var(--brand-primary)]/30 bg-[var(--brand-primary)]/5 text-[var(--brand-primary)] hover:bg-[var(--brand-primary)] hover:text-white transition-all"
+                        >
+                          <span>Article</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      )}
+
+                      {pub.pdfUrl && (
+                        <a
+                          href={pub.pdfUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 sm:px-3 sm:py-1 rounded text-[10px] sm:text-xs font-mono border border-[var(--border)] bg-[var(--surface-raised)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--bio-teal)] transition-all"
+                        >
+                          <span>PDF</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      )}
                     </div>
                   </div>
 
@@ -259,8 +283,20 @@ export function PublicationsClient({
 
       {/* BibTeX Modal */}
       {activeBibtex && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-xl rounded-md border border-[var(--border)] bg-[var(--surface)] p-6 space-y-4 shadow-xl">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="BibTeX Citation"
+          onClick={() => setActiveBibtex(null)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setActiveBibtex(null);
+          }}
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-xl rounded-md border border-[var(--border)] bg-[var(--surface)] p-6 space-y-4 shadow-xl"
+          >
             <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
               <div className="flex items-center gap-2">
                 <span className="specimen-tag text-[10px]">CITATION FORMAT</span>
@@ -270,6 +306,7 @@ export function PublicationsClient({
               </div>
               <button
                 type="button"
+                aria-label="Close BibTeX dialog"
                 onClick={() => setActiveBibtex(null)}
                 className="p-1 rounded text-[var(--text-muted)] hover:text-[var(--text-primary)]"
               >

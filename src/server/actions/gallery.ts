@@ -22,7 +22,7 @@ export async function createGalleryAlbum(input: GalleryAlbumInput) {
       data: {
         title: validated.title,
         slug: validated.slug,
-        description: validated.description,
+        description: validated.description || null,
         coverImage: validated.coverImage || null,
         activityId: validated.activityId || null,
         order: validated.order ?? 0,
@@ -41,7 +41,6 @@ export async function createGalleryAlbum(input: GalleryAlbumInput) {
     });
 
     invalidateCache(CACHE_TAGS.GALLERY);
-    invalidateCache(CACHE_TAGS.ACTIVITIES);
     return { success: true, data: album };
   } catch (error) {
     throw new Error(formatActionError(error, "Failed to create gallery album"));
@@ -51,17 +50,18 @@ export async function createGalleryAlbum(input: GalleryAlbumInput) {
 export async function updateGalleryAlbum(id: string, input: Partial<GalleryAlbumInput>) {
   try {
     const user = await requireRole([Role.SUPER_ADMIN, Role.EDITOR]);
+    const validated = galleryAlbumSchema.partial().parse(input);
 
     const album = await db.galleryAlbum.update({
       where: { id },
       data: {
-        ...(input.title && { title: input.title }),
-        ...(input.slug && { slug: input.slug }),
-        ...(input.description !== undefined && { description: input.description }),
-        ...(input.coverImage !== undefined && { coverImage: input.coverImage || null }),
-        ...(input.activityId !== undefined && { activityId: input.activityId || null }),
-        ...(input.order !== undefined && { order: input.order }),
-        ...(input.published !== undefined && { published: input.published }),
+        ...(input.title !== undefined && { title: validated.title }),
+        ...(input.slug !== undefined && { slug: validated.slug }),
+        ...(input.description !== undefined && { description: validated.description || null }),
+        ...(input.coverImage !== undefined && { coverImage: validated.coverImage || null }),
+        ...(input.activityId !== undefined && { activityId: validated.activityId || null }),
+        ...(input.order !== undefined && { order: validated.order }),
+        ...(input.published !== undefined && { published: validated.published }),
       },
     });
 
@@ -76,7 +76,6 @@ export async function updateGalleryAlbum(id: string, input: Partial<GalleryAlbum
     });
 
     invalidateCache(CACHE_TAGS.GALLERY);
-    invalidateCache(CACHE_TAGS.ACTIVITIES);
     return { success: true, data: album };
   } catch (error) {
     throw new Error(formatActionError(error, "Failed to update gallery album"));
@@ -102,7 +101,6 @@ export async function deleteGalleryAlbum(id: string) {
     });
 
     invalidateCache(CACHE_TAGS.GALLERY);
-    invalidateCache(CACHE_TAGS.ACTIVITIES);
     return { success: true };
   } catch (error) {
     throw new Error(formatActionError(error, "Failed to delete gallery album"));
@@ -138,7 +136,6 @@ export async function addGalleryImage(input: GalleryImageInput) {
     });
 
     invalidateCache(CACHE_TAGS.GALLERY);
-    invalidateCache(CACHE_TAGS.ACTIVITIES);
     return { success: true, data: image };
   } catch (error) {
     throw new Error(formatActionError(error, "Failed to add gallery image"));
@@ -164,7 +161,6 @@ export async function deleteGalleryImage(id: string) {
     });
 
     invalidateCache(CACHE_TAGS.GALLERY);
-    invalidateCache(CACHE_TAGS.ACTIVITIES);
     return { success: true };
   } catch (error) {
     throw new Error(formatActionError(error, "Failed to delete gallery image"));

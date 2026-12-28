@@ -1,4 +1,6 @@
 import { db } from "@/lib/db";
+import { requireAdminPage } from "@/lib/auth-guard";
+import { Role } from "@prisma/client";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { SpecimenLabel } from "@/components/ui/specimen-label";
@@ -7,6 +9,7 @@ import { AuditPruneButton } from "./audit-prune-button";
 export const dynamic = "force-dynamic";
 
 export default async function AdminAuditLogsPage() {
+  await requireAdminPage([Role.SUPER_ADMIN]);
   let logs: Awaited<ReturnType<typeof db.auditLog.findMany>> = [];
   try {
     logs = await db.auditLog.findMany({

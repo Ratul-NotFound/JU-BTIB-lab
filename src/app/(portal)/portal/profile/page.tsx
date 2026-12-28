@@ -43,6 +43,7 @@ export default async function ScholarProfilePage() {
   const profile = portalData.studentProfile;
   const isPending = profile?.status === AccountStatus.PENDING_APPROVAL;
   const isSuspended = profile?.status === AccountStatus.SUSPENDED;
+  const isRejected = profile?.status === AccountStatus.REJECTED;
   const totalHours = portalData.stats.totalHours;
 
   return (
@@ -59,6 +60,11 @@ export default async function ScholarProfilePage() {
               <span className="px-2.5 py-1 rounded-md text-xs font-mono font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 flex items-center gap-1">
                 <AlertTriangle className="w-3 h-3" />
                 <span>Verification Pending</span>
+              </span>
+            ) : isSuspended || isRejected ? (
+              <span className="px-2.5 py-1 rounded-md text-xs font-mono font-semibold bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20 flex items-center gap-1">
+                <AlertTriangle className="w-3 h-3" />
+                <span>{isSuspended ? "Access Suspended" : "Registration Declined"}</span>
               </span>
             ) : (
               <span className="px-2.5 py-1 rounded-md text-xs font-mono font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center gap-1">
@@ -110,7 +116,7 @@ export default async function ScholarProfilePage() {
             <div className="flex justify-between py-1.5 border-b border-[var(--border)]/50">
               <span className="text-[var(--text-muted)] font-mono">Degree Program:</span>
               <span className="font-semibold text-[var(--brand-primary)]">
-                {profile?.program ? profile.program.replace("_", " ") : "B.Sc. Thesis Scholar"}
+                {profile?.program ? profile.program.replace(/_/g, " ") : "Not specified"}
               </span>
             </div>
 
@@ -126,7 +132,7 @@ export default async function ScholarProfilePage() {
 
             <div className="flex justify-between py-1.5 border-b border-[var(--border)]/50">
               <span className="text-[var(--text-muted)] font-mono">Academic Session:</span>
-              <span className="font-mono text-[var(--text-primary)]">{profile?.sessionYear || "2020-2021"}</span>
+              <span className="font-mono text-[var(--text-primary)]">{profile?.sessionYear || "Not specified"}</span>
             </div>
 
             <div className="flex justify-between py-1.5 border-b border-[var(--border)]/50">
@@ -156,7 +162,7 @@ export default async function ScholarProfilePage() {
                 Thesis Title / Research Topic:
               </span>
               <p className="font-semibold text-[var(--text-primary)] text-sm leading-relaxed p-3 rounded-md bg-[var(--surface-raised)]/60 border border-[var(--border)]">
-                {profile?.thesisTitle || "Bioprocess Kinetics & Microbial Bioproduct Engineering"}
+                {profile?.thesisTitle || "Not specified yet"}
               </p>
             </div>
 
@@ -251,8 +257,22 @@ export default async function ScholarProfilePage() {
                 <span className="text-[10px] font-mono text-[var(--text-muted)] uppercase block">
                   Access Status
                 </span>
-                <span className="font-bold text-xs text-emerald-600 dark:text-emerald-400 mt-0.5 block">
-                  {isPending ? "Pending Verification" : isSuspended ? "Suspended" : "Authorized"}
+                <span
+                  className={`font-bold text-xs mt-0.5 block ${
+                    isSuspended || isRejected
+                      ? "text-red-600 dark:text-red-400"
+                      : isPending
+                      ? "text-amber-600 dark:text-amber-400"
+                      : "text-emerald-600 dark:text-emerald-400"
+                  }`}
+                >
+                  {isPending
+                    ? "Pending Verification"
+                    : isSuspended
+                    ? "Suspended"
+                    : isRejected
+                    ? "Declined"
+                    : "Authorized"}
                 </span>
               </div>
 

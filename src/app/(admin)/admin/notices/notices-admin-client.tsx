@@ -233,9 +233,11 @@ export function NoticesAdminClient({ initialNotices, adminName }: NoticesAdminCl
           prev.map((item) => (item.id === id ? { ...item, pinned: Boolean(res.pinned) } : item))
         );
         router.refresh();
+      } else {
+        setActionMessage({ type: "error", text: res.error || "Failed to update pin status." });
       }
-    } catch (err) {
-      console.error(err);
+    } catch {
+      setActionMessage({ type: "error", text: "Failed to update pin status." });
     }
   };
 
@@ -244,12 +246,16 @@ export function NoticesAdminClient({ initialNotices, adminName }: NoticesAdminCl
       const res = await togglePublishNoticeAction(id);
       if (res.success) {
         setNotices((prev) =>
-          prev.map((item) => (item.id === id ? { ...item, published: Boolean(res.published) } : item))
+          prev.map((item) =>
+            item.id === id ? { ...item, published: Boolean(res.published) } : item
+          )
         );
         router.refresh();
+      } else {
+        setActionMessage({ type: "error", text: res.error || "Failed to update publish status." });
       }
-    } catch (err) {
-      console.error(err);
+    } catch {
+      setActionMessage({ type: "error", text: "Failed to update publish status." });
     }
   };
 
@@ -527,19 +533,19 @@ export function NoticesAdminClient({ initialNotices, adminName }: NoticesAdminCl
                           <div className="flex-1 min-w-0">
                             <div className="font-bold text-sm text-[var(--text-primary)] flex items-center gap-1.5 flex-wrap">
                               {n.pinned && (
-                                <span className="px-1.5 py-0.2 rounded text-[9px] font-mono font-bold bg-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/25">
+                                <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/25">
                                   PINNED
                                 </span>
                               )}
                               <span className="truncate">{n.title}</span>
                               {n.imageUrl && (
-                                <span className="inline-flex items-center gap-0.5 px-1 py-0.2 rounded text-[8px] font-mono bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20" title="Has Poster Image">
+                                <span className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded text-[8px] font-mono bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20" title="Has Poster Image">
                                   <ImageIcon className="w-2.5 h-2.5" />
                                   <span>IMG</span>
                                 </span>
                               )}
                               {n.attachmentUrl && (
-                                <span className="inline-flex items-center gap-0.5 px-1 py-0.2 rounded text-[8px] font-mono bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20" title={`Attachment: ${n.attachmentName || "File"}`}>
+                                <span className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded text-[8px] font-mono bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20" title={`Attachment: ${n.attachmentName || "File"}`}>
                                   <Paperclip className="w-2.5 h-2.5" />
                                   <span>DOC</span>
                                 </span>

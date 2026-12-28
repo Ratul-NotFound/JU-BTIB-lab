@@ -2,60 +2,104 @@
 
 import { db } from "@/lib/db";
 import { requireAuth, requireFacultyOrAdmin, requireActiveStudent } from "@/lib/auth-guard";
-import { BookingStatus, Prisma } from "@prisma/client";
+import { formatActionError } from "@/lib/action-error";
+import { BookingStatus, Prisma, Role } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 const createLogSchema = z.object({
-  bookingId: z.string().optional(),
-  equipmentId: z.string().min(1, "Please select the instrument used"),
-  title: z.string().min(5, "Experiment title is required"),
-  protocolSummary: z.string().min(10, "Summary of laboratory protocol is required"),
-  observations: z.string().optional(),
-  actualHoursUsed: z.number().min(0.1, "Please enter hours used (e.g. 2.5)"),
-  dateConducted: z.string().optional(),
+  bookingId: z.string().max(64).optional(),
+  equipmentId: z.string().min(1, "Please select the instrument used").max(64),
+  title: z.string().trim().min(5, "Experiment title is required").max(250),
+  protocolSummary: z
+    .string()
+    .trim()
+    .min(10, "Summary of laboratory protocol is required")
+    .max(10000),
+  observations: z.string().max(10000).optional(),
+  actualHoursUsed: z
+    .number()
+    .min(0.05, "Please enter hours used (e.g. 2.5)")
+    .max(24, "Single run duration cannot exceed 24 hours"),
+  dateConducted: z
+    .string()
+    .optional()
+    .refine((v) => !v || !Number.isNaN(Date.parse(v)), "Invalid date conducted"),
 });
 
 export type CreateLogInput = z.infer<typeof createLogSchema>;
 
 /**
  * Submit Experiment Log (Work History Entry):
- * Student records their experimental protocol, observations, and machine runtime hours.
+ * Atomically verifies optional booking ownership/matching equipment and creates the log.
  */
 export async function createExperimentLogAction(input: CreateLogInput) {
   try {
     const { user, profile } = await requireActiveStudent();
-    if (!profile) {
+    if (!profile && user.role === Role.STUDENT) {
       return { success: false, error: "Student profile required to log lab work." };
     }
 
     const validated = createLogSchema.parse(input);
+    const conductedDate = validated.dateConducted ? new Date(validated.dateConducted) : new Date();
 
-    const log = await db.experimentLog.create({
-      data: {
-        studentProfileId: profile.id,
-        bookingId: validated.bookingId || null,
-        equipmentId: validated.equipmentId,
-        title: validated.title.trim(),
-        protocolSummary: validated.protocolSummary.trim(),
-        observations: validated.observations?.trim() || null,
-        actualHoursUsed: validated.actualHoursUsed,
-        dateConducted: validated.dateConducted
-          ? new Date(validated.dateConducted)
-          : new Date(),
-      },
-      include: {
-        equipment: { select: { name: true } },
-      },
-    });
+    const log = await db.$transaction(async (tx) => {
+      // Verify booking ownership, status, and instrument match if linked
+      if (validated.bookingId) {
+        const booking = await tx.equipmentBooking.findUnique({
+          where: { id: validated.bookingId },
+          include: { experimentLog: { select: { id: true } } },
+        });
 
-    // Mark associated booking as COMPLETED if present
-    if (validated.bookingId) {
-      await db.equipmentBooking.update({
-        where: { id: validated.bookingId },
-        data: { status: BookingStatus.COMPLETED },
+        if (!booking) {
+          throw new Error("Referenced booking was not found.");
+        }
+
+        const isAdmin = user.role === Role.SUPER_ADMIN || user.role === Role.EDITOR;
+        const ownsBooking =
+          (profile && booking.studentProfileId === profile.id) ||
+          booking.bookedByUserId === user.id;
+
+        if (!ownsBooking && !isAdmin) {
+          throw new Error("You are not authorized to attach a log to this booking.");
+        }
+        if (booking.status === BookingStatus.CANCELLED) {
+          throw new Error("Cannot attach an experiment log to a cancelled booking.");
+        }
+        if (booking.equipmentId !== validated.equipmentId) {
+          throw new Error("Selected instrument does not match the linked booking.");
+        }
+        if (booking.experimentLog) {
+          throw new Error("An experiment log has already been recorded for this booking.");
+        }
+      }
+
+      const created = await tx.experimentLog.create({
+        data: {
+          studentProfileId: profile?.id || null,
+          loggedByUserId: user.id,
+          bookingId: validated.bookingId || null,
+          equipmentId: validated.equipmentId,
+          title: validated.title,
+          protocolSummary: validated.protocolSummary,
+          observations: validated.observations?.trim() || null,
+          actualHoursUsed: validated.actualHoursUsed,
+          dateConducted: conductedDate,
+        },
+        include: {
+          equipment: { select: { name: true } },
+        },
       });
-    }
+
+      if (validated.bookingId) {
+        await tx.equipmentBooking.update({
+          where: { id: validated.bookingId },
+          data: { status: BookingStatus.COMPLETED },
+        });
+      }
+
+      return created;
+    });
 
     await db.auditLog.create({
       data: {
@@ -75,6 +119,8 @@ export async function createExperimentLogAction(input: CreateLogInput) {
 
     revalidatePath("/portal/history");
     revalidatePath("/portal");
+    revalidatePath("/portal/book");
+    revalidatePath("/admin/bookings");
     revalidatePath("/faculty/activity");
     revalidatePath("/faculty");
     revalidatePath("/admin");
@@ -85,18 +131,26 @@ export async function createExperimentLogAction(input: CreateLogInput) {
       log,
     };
   } catch (error: unknown) {
-    console.error("Create experiment log error:", error);
-    if (error instanceof z.ZodError) {
-      return { success: false, error: error.errors[0]?.message || "Validation failed." };
+    if (
+      error instanceof Error &&
+      (error.message.includes("authorized") ||
+        error.message.includes("cancelled") ||
+        error.message.includes("does not match") ||
+        error.message.includes("already been recorded") ||
+        error.message.includes("not found"))
+    ) {
+      return { success: false, error: error.message };
     }
-    const msg = error instanceof Error ? error.message : "Failed to log experiment.";
-    return { success: false, error: msg };
+    return {
+      success: false,
+      error: formatActionError(error, "Failed to log experiment."),
+    };
   }
 }
 
 /**
  * Faculty Sign-Off & Verification:
- * Allows thesis supervisor or Super Admin to formally verify student experiment logs.
+ * Enforces supervisor ownership for FACULTY role and prevents overwriting existing sign-offs.
  */
 export async function verifyExperimentLogAction(logId: string) {
   try {
@@ -113,6 +167,22 @@ export async function verifyExperimentLogAction(logId: string) {
 
     if (!log) {
       return { success: false, error: "Experiment log not found." };
+    }
+
+    // Cross-supervisor authorization enforcement
+    if (user.role === Role.FACULTY) {
+      if (!facultyProfile || log.studentProfile?.supervisorId !== facultyProfile.id) {
+        return {
+          success: false,
+          error: "You can only verify experiment logs for students under your supervision.",
+        };
+      }
+      if (log.verifiedAt) {
+        return {
+          success: false,
+          error: "This experiment log has already been verified.",
+        };
+      }
     }
 
     const updated = await db.experimentLog.update({
@@ -134,7 +204,7 @@ export async function verifyExperimentLogAction(logId: string) {
         entityId: logId,
         details: {
           action: "SIGN_OFF_LOG",
-          studentName: log.studentProfile.user.name,
+          studentName: log.studentProfile?.user.name || "Lab Researcher",
           experimentTitle: log.title,
         },
       },
@@ -152,14 +222,16 @@ export async function verifyExperimentLogAction(logId: string) {
       log: updated,
     };
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : "Failed to sign off on experiment log.";
-    return { success: false, error: msg };
+    return {
+      success: false,
+      error: formatActionError(error, "Failed to sign off on experiment log."),
+    };
   }
 }
 
 /**
  * Get Student Work History:
- * Returns the complete chronological experiment logbook, cumulative hours, and machine breakdown.
+ * Strictly scoped to self (STUDENT), assigned supervisor (FACULTY), or Admin.
  */
 export async function getStudentWorkHistoryAction(studentProfileId?: string) {
   try {
@@ -167,18 +239,50 @@ export async function getStudentWorkHistoryAction(studentProfileId?: string) {
 
     let targetStudentId = studentProfileId;
 
-    // If student queries without ID, resolve their own profile
-    if (!targetStudentId) {
-      const studentProfile = await db.studentProfile.findUnique({
+    if (user.role === Role.STUDENT) {
+      const ownProfile = await db.studentProfile.findUnique({
         where: { userId: user.id },
+        select: { id: true },
       });
-      if (!studentProfile) {
+      if (!ownProfile) {
         return { success: false, error: "Student profile not found." };
       }
-      targetStudentId = studentProfile.id;
+      if (targetStudentId && targetStudentId !== ownProfile.id) {
+        return { success: false, error: "You are not authorized to view another scholar's work history." };
+      }
+      targetStudentId = ownProfile.id;
+    } else if (user.role === Role.FACULTY) {
+      if (!targetStudentId) {
+        return { success: false, error: "Student profile ID is required." };
+      }
+      const [facultyProfile, targetStudent] = await Promise.all([
+        db.facultyProfile.findUnique({ where: { userId: user.id }, select: { id: true } }),
+        db.studentProfile.findUnique({
+          where: { id: targetStudentId },
+          select: { id: true, supervisorId: true },
+        }),
+      ]);
+      if (!targetStudent) {
+        return { success: false, error: "Student profile not found." };
+      }
+      if (!facultyProfile || targetStudent.supervisorId !== facultyProfile.id) {
+        return {
+          success: false,
+          error: "You are only authorized to view work history for your supervised students.",
+        };
+      }
+    } else if (!targetStudentId) {
+      const ownProfile = await db.studentProfile.findUnique({
+        where: { userId: user.id },
+        select: { id: true },
+      });
+      if (!ownProfile) {
+        return { success: false, error: "Student profile not found." };
+      }
+      targetStudentId = ownProfile.id;
     }
 
-    const [logs, bookings, student] = await Promise.all([
+    const [logs, bookings, student, hoursAgg] = await Promise.all([
       db.experimentLog.findMany({
         where: { studentProfileId: targetStudentId },
         include: {
@@ -186,6 +290,7 @@ export async function getStudentWorkHistoryAction(studentProfileId?: string) {
           faculty: { include: { user: { select: { name: true } } } },
         },
         orderBy: { dateConducted: "desc" },
+        take: 200,
       }),
       db.equipmentBooking.findMany({
         where: { studentProfileId: targetStudentId },
@@ -193,38 +298,55 @@ export async function getStudentWorkHistoryAction(studentProfileId?: string) {
           equipment: { select: { name: true, category: true } },
         },
         orderBy: { startTime: "desc" },
+        take: 200,
       }),
       db.studentProfile.findUnique({
         where: { id: targetStudentId },
-        include: {
+        select: {
+          id: true,
+          studentId: true,
+          program: true,
+          department: true,
+          institution: true,
+          sessionYear: true,
+          batch: true,
+          thesisTitle: true,
+          status: true,
           user: { select: { name: true, email: true, createdAt: true } },
-          supervisor: { include: { user: { select: { name: true } } } },
+          supervisor: { select: { user: { select: { name: true } } } },
         },
+      }),
+      db.experimentLog.aggregate({
+        where: { studentProfileId: targetStudentId },
+        _sum: { actualHoursUsed: true },
+        _count: { id: true },
       }),
     ]);
 
-    const totalHours = logs.reduce((sum, log) => sum + log.actualHoursUsed, 0);
+    const totalHours = hoursAgg._sum.actualHoursUsed ?? 0;
 
     return {
       success: true,
       data: {
         student,
         totalHoursLogged: Math.round(totalHours * 10) / 10,
-        logsCount: logs.length,
+        logsCount: hoursAgg._count.id,
         bookingsCount: bookings.length,
         logs,
         bookings,
       },
     };
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : "Failed to fetch student work history.";
-    return { success: false, error: msg };
+    return {
+      success: false,
+      error: formatActionError(error, "Failed to fetch student work history."),
+    };
   }
 }
 
 /**
  * Tracing Query for Faculty & Admins:
- * Query all student logs across the department with filters.
+ * Strictly scopes FACULTY users to their own supervised students (ignores caller-supplied facultyId).
  */
 export async function traceDepartmentExperimentLogsAction(options?: {
   studentProfileId?: string;
@@ -232,7 +354,7 @@ export async function traceDepartmentExperimentLogsAction(options?: {
   facultyId?: string;
 }) {
   try {
-    await requireFacultyOrAdmin();
+    const { user, facultyProfile } = await requireFacultyOrAdmin();
 
     const where: Prisma.ExperimentLogWhereInput = {};
     if (options?.studentProfileId) {
@@ -241,7 +363,13 @@ export async function traceDepartmentExperimentLogsAction(options?: {
     if (options?.equipmentId) {
       where.equipmentId = options.equipmentId;
     }
-    if (options?.facultyId) {
+
+    if (user.role === Role.FACULTY) {
+      if (!facultyProfile) {
+        return { success: true, logs: [] };
+      }
+      where.studentProfile = { supervisorId: facultyProfile.id };
+    } else if (options?.facultyId) {
       where.studentProfile = { supervisorId: options.facultyId };
     }
 
@@ -249,19 +377,26 @@ export async function traceDepartmentExperimentLogsAction(options?: {
       where,
       include: {
         studentProfile: {
-          include: {
+          select: {
+            id: true,
+            studentId: true,
+            program: true,
+            supervisorId: true,
             user: { select: { name: true, email: true } },
-            supervisor: { include: { user: { select: { name: true } } } },
+            supervisor: { select: { user: { select: { name: true } } } },
           },
         },
         equipment: { select: { name: true, category: true } },
       },
       orderBy: { dateConducted: "desc" },
+      take: 300,
     });
 
     return { success: true, logs };
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : "Failed to trace experiment logs.";
-    return { success: false, error: msg };
+    return {
+      success: false,
+      error: formatActionError(error, "Failed to trace experiment logs."),
+    };
   }
 }

@@ -32,19 +32,23 @@ export function InboxClient({ initialData }: { initialData: MessageItem[] }) {
   }, [initialData]);
 
   const handleView = async (item: MessageItem) => {
-    setActiveMessage(item);
     if (item.status === "NEW") {
-      setData((prev) =>
-        prev.map((m) => (m.id === item.id ? { ...m, status: MessageStatus.READ } : m))
-      );
+      const previousData = data;
+      const updatedItem = { ...item, status: MessageStatus.READ };
+      setActiveMessage(updatedItem);
+      setData((prev) => prev.map((m) => (m.id === item.id ? updatedItem : m)));
       try {
         await updateContactMessageStatus(item.id, MessageStatus.READ);
         React.startTransition(() => {
           router.refresh();
         });
-      } catch {
-        // Status update error handled silently
+      } catch (err: unknown) {
+        setData(previousData);
+        setActiveMessage(item);
+        toast(err instanceof Error ? err.message : "Failed to mark message as read", "error");
       }
+    } else {
+      setActiveMessage(item);
     }
   };
 

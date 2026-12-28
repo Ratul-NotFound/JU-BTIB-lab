@@ -1,40 +1,33 @@
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 
-const supabaseUrl =
-  process.env.NEXT_PUBLIC_SUPABASE_URL ||
-  "https://seaiywvzpuulthprsotl.supabase.co";
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
 
-const supabaseKey =
-  process.env.SUPABASE_SERVICE_ROLE_KEY ||
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-  "";
-
-import ws from "ws";
+// Require server-side service role key for privileged storage operations
+const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 
 export const BUCKET_NAME = process.env.SUPABASE_STORAGE_BUCKET || "media";
 
 let _client: SupabaseClient | null = null;
 
 export function getSupabaseClient(): SupabaseClient | null {
-  if (!supabaseKey || !supabaseUrl) {
+  if (!supabaseServiceKey || !supabaseUrl) {
     return null;
   }
   if (!_client) {
-    _client = createClient(supabaseUrl, supabaseKey, {
+    _client = createClient(supabaseUrl, supabaseServiceKey, {
       auth: { persistSession: false },
-      realtime: { transport: ws as unknown as typeof WebSocket },
     });
   }
   return _client;
 }
 
 export function isSupabaseStorageConfigured(): boolean {
-  return Boolean(supabaseUrl && supabaseKey);
+  return Boolean(supabaseUrl && supabaseServiceKey);
 }
 
 /**
  * Uploads an optimized buffer directly to the Supabase Storage bucket.
- * Automatically ensures public bucket existence and returns the fast CDN public URL.
+ * Uses upsert: false with unique filenames to avoid overwriting existing assets.
  */
 export async function uploadToSupabaseStorage(
   buffer: Buffer,
@@ -44,39 +37,38 @@ export async function uploadToSupabaseStorage(
   const client = getSupabaseClient();
   if (!client) {
     throw new Error(
-      "Supabase credentials not configured. Please add SUPABASE_SERVICE_ROLE_KEY or NEXT_PUBLIC_SUPABASE_ANON_KEY to your .env file."
+      "Supabase storage is not configured. Please add NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY to your environment."
     );
   }
 
-  // Sanitize path (no double slashes, leading slashes)
-  const cleanPath = filePath.replace(/^\/+/, "").replace(/\/+/g, "/");
+  const cleanPath = filePath
+    .replace(/^\/+/, "")
+    .replace(/\/+/g, "/")
+    .replace(/\.\./g, "");
 
-  // Attempt upload with upsert enabled
   const { error: uploadError } = await client.storage
     .from(BUCKET_NAME)
     .upload(cleanPath, buffer, {
       contentType,
-      upsert: true,
-      cacheControl: "31536000", // 1 year immutable cache
+      upsert: false,
+      cacheControl: "31536000",
     });
 
   if (uploadError) {
-    // If bucket does not exist, attempt to auto-create it as public
     if (uploadError.message?.toLowerCase().includes("bucket not found")) {
       const { error: bucketError } = await client.storage.createBucket(
         BUCKET_NAME,
         {
           public: true,
-          fileSizeLimit: 25 * 1024 * 1024,
+          fileSizeLimit: 10 * 1024 * 1024,
         }
       );
       if (!bucketError) {
-        // Retry upload once after creating bucket
         const { error: retryError } = await client.storage
           .from(BUCKET_NAME)
           .upload(cleanPath, buffer, {
             contentType,
-            upsert: true,
+            upsert: false,
             cacheControl: "31536000",
           });
         if (retryError) {
@@ -84,7 +76,7 @@ export async function uploadToSupabaseStorage(
         }
       } else {
         throw new Error(
-          `Supabase storage bucket '${BUCKET_NAME}' was not found and could not be auto-created: ${bucketError.message}. Please create a public bucket named '${BUCKET_NAME}' in your Supabase dashboard.`
+          `Supabase storage bucket '${BUCKET_NAME}' was not found and could not be auto-created.`
         );
       }
     } else {
@@ -92,7 +84,6 @@ export async function uploadToSupabaseStorage(
     }
   }
 
-  // Get the public CDN URL
   const { data } = client.storage.from(BUCKET_NAME).getPublicUrl(cleanPath);
 
   return {
@@ -103,6 +94,7 @@ export async function uploadToSupabaseStorage(
 
 /**
  * Removes an image from Supabase Storage by its file path or public URL.
+ * Strips query parameters / fragments and blocks path traversal.
  */
 export async function deleteFromSupabaseStorage(urlOrPath: string): Promise<boolean> {
   const client = getSupabaseClient();
@@ -111,12 +103,15 @@ export async function deleteFromSupabaseStorage(urlOrPath: string): Promise<bool
   try {
     let filePath = urlOrPath;
 
-    // If a full Supabase URL was passed, extract the object path
-    if (urlOrPath.includes(`/storage/v1/object/public/${BUCKET_NAME}/`)) {
-      filePath = urlOrPath.split(`/storage/v1/object/public/${BUCKET_NAME}/`)[1];
+    const marker = `/storage/v1/object/public/${BUCKET_NAME}/`;
+    if (urlOrPath.includes(marker)) {
+      filePath = urlOrPath.split(marker)[1];
     }
 
-    if (!filePath) return false;
+    // Strip query parameters and URL fragments before decoding
+    filePath = decodeURIComponent(filePath.split("?")[0].split("#")[0]).replace(/^\/+/, "");
+
+    if (!filePath || filePath.includes("..")) return false;
 
     const { error } = await client.storage.from(BUCKET_NAME).remove([filePath]);
     if (error) {

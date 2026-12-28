@@ -2,10 +2,10 @@ import * as React from "react";
 import { Metadata } from "next";
 import { getPublications, getPublicationsTimeline } from "@/server/queries/publications";
 import { PublicationsClient } from "./publications-client";
-import { getScholarlyArticleJsonLd } from "@/lib/seo";
+import { getScholarlyArticleJsonLd, safeJsonLd } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "Publications & Scholarly Output | BTIB Lab - Jahangirnagar University",
+  title: "Publications & Scholarly Output",
   description:
     "Peer-reviewed research publications, journal articles, and conference proceedings from the Bioresources Technology and Industrial Biotechnology Laboratory, Jahangirnagar University.",
 };
@@ -24,7 +24,7 @@ export default async function PublicationsPage() {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(articlesJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(articlesJsonLd) }}
       />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 py-6 sm:py-16 space-y-5 sm:space-y-10">

@@ -19,17 +19,21 @@ async function main() {
   console.log("🌱 Starting NON-DESTRUCTIVE database seed...");
   console.log("   ⚠️  Tables with existing data will be SKIPPED (admin-managed).\n");
 
-  // ─── 1. Admin Users (always upsert — credentials only) ────────────────
-  const adminEmail = process.env.ADMIN_EMAIL || "rahmanms@bgeju.edu.bd";
-  const rawAdminPassword = process.env.ADMIN_PASSWORD || "BtibJu@Dev2026";
-  const passwordHash = await bcrypt.hash(rawAdminPassword, 12);
+  // ─── 1. Admin Users (never overwrite existing password unless SEED_FORCE_PASSWORD_RESET=true) ───
+  const adminEmail = (process.env.ADMIN_EMAIL || "rahmanms@bgeju.edu.bd").toLowerCase().trim();
+  const rawAdminPassword = process.env.ADMIN_PASSWORD;
+  if (!rawAdminPassword && process.env.NODE_ENV === "production") {
+    throw new Error("ADMIN_PASSWORD environment variable is required when seeding in production.");
+  }
+  const passwordHash = await bcrypt.hash(rawAdminPassword || "BtibJu@Dev2026", 12);
+  const forcePasswordReset = process.env.SEED_FORCE_PASSWORD_RESET === "true";
 
-  await prisma.user.upsert({
+  const piUser = await prisma.user.upsert({
     where: { email: adminEmail },
-    update: { passwordHash, role: Role.SUPER_ADMIN },
+    update: forcePasswordReset ? { passwordHash, role: Role.SUPER_ADMIN } : { role: Role.SUPER_ADMIN },
     create: {
       email: adminEmail,
-      name: "Prof. Mohammad Shahedur Rahman",
+      name: "Prof. Dr. Mohammad Shahedur Rahman",
       passwordHash,
       role: Role.SUPER_ADMIN,
     },
@@ -37,7 +41,7 @@ async function main() {
 
   await prisma.user.upsert({
     where: { email: "admin@btiblab.ju.edu.bd" },
-    update: { passwordHash, role: Role.SUPER_ADMIN },
+    update: forcePasswordReset ? { passwordHash, role: Role.SUPER_ADMIN } : { role: Role.SUPER_ADMIN },
     create: {
       email: "admin@btiblab.ju.edu.bd",
       name: "BTIB Console Admin",
@@ -45,7 +49,20 @@ async function main() {
       role: Role.SUPER_ADMIN,
     },
   });
-  console.log(`✅ Admin users ready: ${adminEmail}`);
+
+  // Ensure PI has an active FacultyProfile for thesis supervision
+  await prisma.facultyProfile.upsert({
+    where: { userId: piUser.id },
+    update: {},
+    create: {
+      userId: piUser.id,
+      designation: "Professor & Principal Investigator",
+      department: "Department of Biotechnology & Genetic Engineering",
+      institution: "Jahangirnagar University",
+      researchFocus: "Industrial Biotechnology, Bioprocess Kinetics, Enzyme Technology, Microalgae Photobioreactors",
+    },
+  });
+  console.log(`✅ Admin users & PI faculty profile ready: ${adminEmail}`);
 
   // ─── 2. Site Settings (create only if missing) ─────────────────────────
   const existingSettings = await prisma.siteSetting.findUnique({ where: { id: "singleton" } });
@@ -101,8 +118,8 @@ async function main() {
         },
       },
       {
-        key: "about.achievements",
-        title: "Key Achievements & Milestones",
+        key: "about.achievements.summary",
+        title: "Key Achievements & Milestones Summary",
         content: {
           text: "Pioneered the 250-liter Liquid-Tree urban microalgae carbon sequestration pilot; published 15+ peer-reviewed discoveries across high-impact international journals (PLOS ONE, Journal of Ethnopharmacology, Biotechnology Reports); established multi-enzyme immobilization platforms; and conducted SARS-CoV-2 genomic epidemiology surveillance during the pandemic.",
         },

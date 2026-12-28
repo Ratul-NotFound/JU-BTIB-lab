@@ -2,7 +2,11 @@
 
 import { db } from "@/lib/db";
 import { requireRole } from "@/lib/auth-guard";
-import { researchAreaSchema, type ResearchAreaInput } from "@/server/validators/schemas";
+import {
+  researchAreaSchema,
+  reorderItemsSchema,
+  type ResearchAreaInput,
+} from "@/server/validators/schemas";
 import { invalidateCache, CACHE_TAGS } from "@/server/cache";
 import { formatActionError } from "@/lib/action-error";
 import { logAuditAsync } from "@/lib/audit";
@@ -48,8 +52,17 @@ export async function updateResearchArea(id: string, input: Partial<ResearchArea
     const updated = await db.researchArea.update({
       where: { id },
       data: {
-        ...validated,
-        ...(validated.bodyHtml !== undefined && {
+        ...(input.title !== undefined && { title: validated.title }),
+        ...(input.slug !== undefined && { slug: validated.slug }),
+        ...(input.summary !== undefined && { summary: validated.summary }),
+        ...(input.glyphKey !== undefined && { glyphKey: validated.glyphKey }),
+        ...(input.coverImage !== undefined && { coverImage: validated.coverImage }),
+        ...(input.facility !== undefined && { facility: validated.facility }),
+        ...(input.cluster !== undefined && { cluster: validated.cluster }),
+        ...(input.focusTags !== undefined && { focusTags: validated.focusTags }),
+        ...(input.order !== undefined && { order: validated.order }),
+        ...(input.published !== undefined && { published: validated.published }),
+        ...(input.bodyHtml !== undefined && {
           bodyHtml: validated.bodyHtml ? sanitizeRichHtml(validated.bodyHtml) : null,
         }),
       },
@@ -99,16 +112,26 @@ export async function deleteResearchArea(id: string) {
 
 export async function reorderResearchAreas(items: { id: string; order: number }[]) {
   try {
-    await requireRole([Role.SUPER_ADMIN, Role.EDITOR]);
+    const user = await requireRole([Role.SUPER_ADMIN, Role.EDITOR]);
+    const validated = reorderItemsSchema.parse(items);
 
     await db.$transaction(
-      items.map((item) =>
+      validated.map((item) =>
         db.researchArea.update({
           where: { id: item.id },
           data: { order: item.order },
         })
       )
     );
+
+    logAuditAsync({
+      userId: user.id,
+      userName: user.name,
+      userEmail: user.email,
+      action: "UPDATE",
+      entity: "ResearchArea",
+      details: { action: "REORDER", count: validated.length },
+    });
 
     invalidateCache(CACHE_TAGS.RESEARCH_AREAS);
     return { success: true };

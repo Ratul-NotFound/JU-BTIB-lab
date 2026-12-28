@@ -1,16 +1,21 @@
 import { Prisma } from "@prisma/client";
 import { ZodError } from "zod";
+import { AuthError } from "@/lib/auth-guard";
 
 /**
- * Translates database and validation errors into friendly, actionable error messages.
+ * Translates database, auth, and validation errors into safe, user-facing messages
+ * without leaking raw internal stack/driver details.
  */
-export function formatActionError(error: unknown, fallbackMessage = "Operation failed"): string {
+export function formatActionError(error: unknown, fallbackMessage = "Operation failed. Please try again."): string {
   if (error instanceof ZodError) {
     return error.errors[0]?.message || "Invalid input data.";
   }
 
+  if (error instanceof AuthError) {
+    return error.message;
+  }
+
   if (error instanceof Prisma.PrismaClientKnownRequestError) {
-    // P2002: Unique constraint failed
     if (error.code === "P2002") {
       const target = error.meta?.target as string[] | string | undefined;
       const targetStr = Array.isArray(target) ? target.join(", ") : String(target || "");
@@ -24,22 +29,24 @@ export function formatActionError(error: unknown, fallbackMessage = "Operation f
       if (targetStr.includes("doi")) {
         return "A publication with this DOI already exists in the catalog.";
       }
-      return `A duplicate entry already exists (${targetStr || "unique field conflict"}). Please ensure uniqueness.`;
+      if (targetStr.includes("bookingId")) {
+        return "An experiment log has already been recorded for this booking.";
+      }
+      return "A duplicate entry already exists. Please ensure all unique fields are distinct.";
     }
 
-    // P2025: Record not found
     if (error.code === "P2025") {
       return "The requested record could not be found or has already been deleted.";
     }
 
-    // P2003: Foreign key constraint violation
     if (error.code === "P2003") {
       return "Cannot delete or update this item because it is referenced by other active records.";
     }
   }
 
+  // Log raw unexpected internal error server-side only; never leak driver strings to clients
   if (error instanceof Error) {
-    return error.message;
+    console.error("[ActionError]", error.message);
   }
 
   return fallbackMessage;

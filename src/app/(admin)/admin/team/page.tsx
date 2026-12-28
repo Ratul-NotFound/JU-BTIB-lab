@@ -1,4 +1,6 @@
 import { db } from "@/lib/db";
+import { requireAdminPage } from "@/lib/auth-guard";
+import { Role } from "@prisma/client";
 import { unstable_cache } from "next/cache";
 import { CACHE_TAGS } from "@/lib/cache-tags";
 import {
@@ -116,6 +118,7 @@ const getCachedAdminTeamPageData = unstable_cache(
 );
 
 export default async function AdminTeamPage() {
+  await requireAdminPage([Role.SUPER_ADMIN, Role.EDITOR]);
   try {
     const { formattedMembers, projects, publications } = await getCachedAdminTeamPageData();
 

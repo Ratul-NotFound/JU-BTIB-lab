@@ -1,14 +1,15 @@
 import { MetadataRoute } from "next";
+import { getBaseUrl } from "@/lib/seo";
 
 export default function robots(): MetadataRoute.Robots {
-  const baseUrl = process.env.AUTH_URL || "https://btiblab.ju.edu.bd";
+  const baseUrl = getBaseUrl();
 
   return {
     rules: [
       {
         userAgent: "*",
         allow: "/",
-        disallow: ["/admin/", "/api/"],
+        disallow: ["/admin/", "/api/", "/portal/", "/faculty/", "/design", "/login", "/register", "/offline"],
       },
     ],
     sitemap: `${baseUrl}/sitemap.xml`,

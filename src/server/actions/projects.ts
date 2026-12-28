@@ -2,7 +2,12 @@
 
 import { db } from "@/lib/db";
 import { requireRole } from "@/lib/auth-guard";
-import { projectSchema, type ProjectInput } from "@/server/validators/schemas";
+import {
+  projectSchema,
+  projectUpdateSchema,
+  reorderItemsSchema,
+  type ProjectInput,
+} from "@/server/validators/schemas";
 import { invalidateCache, CACHE_TAGS } from "@/server/cache";
 import { formatActionError } from "@/lib/action-error";
 import { logAuditAsync } from "@/lib/audit";
@@ -14,12 +19,12 @@ export async function createProject(input: ProjectInput) {
     const user = await requireRole([Role.SUPER_ADMIN, Role.EDITOR]);
     const validated = projectSchema.parse(input);
 
-    const { areaIds, teamMemberIds, ...data } = validated;
+    const { areaIds = [], teamMemberIds = [], ...data } = validated;
 
     const project = await db.project.create({
       data: {
         ...data,
-        bodyHtml: sanitizeRichHtml(data.bodyHtml),
+        bodyHtml: data.bodyHtml ? sanitizeRichHtml(data.bodyHtml) : null,
         areas: {
           create: areaIds.map((areaId) => ({
             researchAreaId: areaId,
@@ -44,7 +49,6 @@ export async function createProject(input: ProjectInput) {
     });
 
     invalidateCache(CACHE_TAGS.PROJECTS);
-    invalidateCache(CACHE_TAGS.TEAM);
     return { success: true, data: project };
   } catch (error) {
     throw new Error(formatActionError(error, "Failed to create project"));
@@ -54,27 +58,41 @@ export async function createProject(input: ProjectInput) {
 export async function updateProject(id: string, input: Partial<ProjectInput>) {
   try {
     const user = await requireRole([Role.SUPER_ADMIN, Role.EDITOR]);
-    const validated = projectSchema.partial().parse(input);
+    const validated = projectUpdateSchema.parse(input);
 
-    const { areaIds, teamMemberIds, ...data } = validated;
+    // Guard against Zod .default() overwriting omitted fields/relations on partial updates
+    const hasAreaIds = input.areaIds !== undefined;
+    const hasTeamMemberIds = input.teamMemberIds !== undefined;
 
     const updated = await db.project.update({
       where: { id },
       data: {
-        ...data,
-        ...(data.bodyHtml !== undefined && { bodyHtml: sanitizeRichHtml(data.bodyHtml) }),
-        ...(areaIds !== undefined && {
+        ...(input.title !== undefined && { title: validated.title }),
+        ...(input.slug !== undefined && { slug: validated.slug }),
+        ...(input.summary !== undefined && { summary: validated.summary }),
+        ...(input.bodyHtml !== undefined && {
+          bodyHtml: validated.bodyHtml ? sanitizeRichHtml(validated.bodyHtml) : null,
+        }),
+        ...(input.status !== undefined && { status: validated.status }),
+        ...(input.funder !== undefined && { funder: validated.funder }),
+        ...(input.startYear !== undefined && { startYear: validated.startYear }),
+        ...(input.endYear !== undefined && { endYear: validated.endYear }),
+        ...(input.coverImage !== undefined && { coverImage: validated.coverImage }),
+        ...(input.featured !== undefined && { featured: validated.featured }),
+        ...(input.order !== undefined && { order: validated.order }),
+        ...(input.published !== undefined && { published: validated.published }),
+        ...(hasAreaIds && {
           areas: {
             deleteMany: {},
-            create: areaIds.map((areaId) => ({
+            create: (validated.areaIds || []).map((areaId) => ({
               researchAreaId: areaId,
             })),
           },
         }),
-        ...(teamMemberIds !== undefined && {
+        ...(hasTeamMemberIds && {
           teamMembers: {
             deleteMany: {},
-            create: teamMemberIds.map((memberId) => ({
+            create: (validated.teamMemberIds || []).map((memberId) => ({
               teamMemberId: memberId,
             })),
           },
@@ -93,7 +111,6 @@ export async function updateProject(id: string, input: Partial<ProjectInput>) {
     });
 
     invalidateCache(CACHE_TAGS.PROJECTS);
-    invalidateCache(CACHE_TAGS.TEAM);
     return { success: true, data: updated };
   } catch (error) {
     throw new Error(formatActionError(error, "Failed to update project"));
@@ -119,7 +136,6 @@ export async function deleteProject(id: string) {
     });
 
     invalidateCache(CACHE_TAGS.PROJECTS);
-    invalidateCache(CACHE_TAGS.TEAM);
     return { success: true };
   } catch (error) {
     throw new Error(formatActionError(error, "Failed to delete project"));
@@ -128,16 +144,26 @@ export async function deleteProject(id: string) {
 
 export async function reorderProjects(items: { id: string; order: number }[]) {
   try {
-    await requireRole([Role.SUPER_ADMIN, Role.EDITOR]);
+    const user = await requireRole([Role.SUPER_ADMIN, Role.EDITOR]);
+    const validated = reorderItemsSchema.parse(items);
 
     await db.$transaction(
-      items.map((item) =>
+      validated.map((item) =>
         db.project.update({
           where: { id: item.id },
           data: { order: item.order },
         })
       )
     );
+
+    logAuditAsync({
+      userId: user.id,
+      userName: user.name,
+      userEmail: user.email,
+      action: "UPDATE",
+      entity: "Project",
+      details: { action: "REORDER", count: validated.length },
+    });
 
     invalidateCache(CACHE_TAGS.PROJECTS);
     return { success: true };

@@ -13,7 +13,7 @@ export async function createPublication(input: PublicationInput) {
     const user = await requireRole([Role.SUPER_ADMIN, Role.EDITOR]);
     const validated = publicationSchema.parse(input);
 
-    const { areaIds, teamMemberIds, ...data } = validated;
+    const { areaIds = [], teamMemberIds = [], ...data } = validated;
 
     const publication = await db.publication.create({
       data: {
@@ -42,7 +42,6 @@ export async function createPublication(input: PublicationInput) {
     });
 
     invalidateCache(CACHE_TAGS.PUBLICATIONS);
-    invalidateCache(CACHE_TAGS.TEAM);
     return { success: true, data: publication };
   } catch (error) {
     throw new Error(formatActionError(error, "Failed to create publication"));
@@ -54,24 +53,38 @@ export async function updatePublication(id: string, input: Partial<PublicationIn
     const user = await requireRole([Role.SUPER_ADMIN, Role.EDITOR]);
     const validated = publicationSchema.partial().parse(input);
 
-    const { areaIds, teamMemberIds, ...data } = validated;
+    // Guard against Zod .default() wiping existing relations when omitted
+    const hasAreaIds = input.areaIds !== undefined;
+    const hasTeamMemberIds = input.teamMemberIds !== undefined;
 
     const updated = await db.publication.update({
       where: { id },
       data: {
-        ...data,
-        ...(areaIds !== undefined && {
+        ...(input.title !== undefined && { title: validated.title }),
+        ...(input.authors !== undefined && { authors: validated.authors }),
+        ...(input.venue !== undefined && { venue: validated.venue }),
+        ...(input.year !== undefined && { year: validated.year }),
+        ...(input.type !== undefined && { type: validated.type }),
+        ...(input.doi !== undefined && { doi: validated.doi }),
+        ...(input.url !== undefined && { url: validated.url }),
+        ...(input.pdfUrl !== undefined && { pdfUrl: validated.pdfUrl }),
+        ...(input.abstract !== undefined && { abstract: validated.abstract }),
+        ...(input.bibtex !== undefined && { bibtex: validated.bibtex }),
+        ...(input.featured !== undefined && { featured: validated.featured }),
+        ...(input.needsReview !== undefined && { needsReview: validated.needsReview }),
+        ...(input.published !== undefined && { published: validated.published }),
+        ...(hasAreaIds && {
           areas: {
             deleteMany: {},
-            create: areaIds.map((areaId) => ({
+            create: (validated.areaIds || []).map((areaId) => ({
               researchAreaId: areaId,
             })),
           },
         }),
-        ...(teamMemberIds !== undefined && {
+        ...(hasTeamMemberIds && {
           teamMembers: {
             deleteMany: {},
-            create: teamMemberIds.map((memberId) => ({
+            create: (validated.teamMemberIds || []).map((memberId) => ({
               teamMemberId: memberId,
             })),
           },
@@ -90,7 +103,6 @@ export async function updatePublication(id: string, input: Partial<PublicationIn
     });
 
     invalidateCache(CACHE_TAGS.PUBLICATIONS);
-    invalidateCache(CACHE_TAGS.TEAM);
     return { success: true, data: updated };
   } catch (error) {
     throw new Error(formatActionError(error, "Failed to update publication"));
@@ -116,7 +128,6 @@ export async function deletePublication(id: string) {
     });
 
     invalidateCache(CACHE_TAGS.PUBLICATIONS);
-    invalidateCache(CACHE_TAGS.TEAM);
     return { success: true };
   } catch (error) {
     throw new Error(formatActionError(error, "Failed to delete publication"));

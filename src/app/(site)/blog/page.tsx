@@ -6,7 +6,7 @@ import { ArrowRight, Calendar, Clock, BookOpen } from "lucide-react";
 import { getBlogPosts } from "@/server/queries/blog";
 
 export const metadata: Metadata = {
-  title: "Blogs & Research Insights | BTIB Lab - Jahangirnagar University",
+  title: "Blogs & Research Insights",
   description:
     "Scientific blogs, experimental updates, field notes, and biotechnology insights authored by researchers at BTIB Lab, Jahangirnagar University.",
 };

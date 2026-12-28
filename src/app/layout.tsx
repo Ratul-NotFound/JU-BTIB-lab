@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Newsreader } from "next/font/google";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { ToastProvider } from "@/components/ui/toast";
+import { PwaProvider } from "@/components/providers/pwa-provider";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -24,20 +25,48 @@ const newsreader = Newsreader({
 });
 
 export const metadata: Metadata = {
+  applicationName: "BTIB Lab",
   title: {
     default: "BTIB Lab — Bioresources Technology & Industrial Biotechnology Laboratory",
     template: "%s | BTIB Lab — Jahangirnagar University",
   },
   description:
     "Official website of the Bioresources Technology and Industrial Biotechnology Laboratory, Department of Biotechnology & Genetic Engineering, Jahangirnagar University, Savar, Dhaka-1342, Bangladesh.",
-  metadataBase: new URL(process.env.AUTH_URL || "http://localhost:3000"),
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "BTIB Lab",
+  },
+  formatDetection: {
+    telephone: false,
+  },
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_APP_URL || process.env.AUTH_URL || "https://btiblab.ju.edu.bd"
+  ),
+  openGraph: {
+    type: "website",
+    siteName: "BTIB Lab — Jahangirnagar University",
+    title: "BTIB Lab — Bioresources Technology & Industrial Biotechnology Laboratory",
+    description:
+      "Bioresources Technology and Industrial Biotechnology Laboratory, Department of Biotechnology & Genetic Engineering, Jahangirnagar University.",
+    images: [{ url: "/images/hero-lab.jpg", width: 1200, height: 630, alt: "BTIB Lab Jahangirnagar University" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "BTIB Lab — Jahangirnagar University",
+    description:
+      "Bioresources Technology and Industrial Biotechnology Laboratory, Department of Biotechnology & Genetic Engineering, Jahangirnagar University.",
+    images: ["/images/hero-lab.jpg"],
+  },
   icons: {
     icon: [
+      { url: "/icons/icon-192x192.png", sizes: "192x192", type: "image/png" },
       { url: "/icon.png", sizes: "32x32", type: "image/png" },
       { url: "/favicon.ico", sizes: "any" },
     ],
     apple: [
-      { url: "/apple-icon.png", sizes: "180x180", type: "image/png" },
+      { url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
     ],
   },
   robots: {
@@ -48,8 +77,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#FAFBFB" },
-    { media: "(prefers-color-scheme: dark)", color: "#080D0D" },
+    { media: "(prefers-color-scheme: light)", color: "#F8FAFC" },
+    { media: "(prefers-color-scheme: dark)", color: "#0B0F17" },
   ],
   width: "device-width",
   initialScale: 1,
@@ -89,6 +118,14 @@ export default function RootLayout({
                     attributes: true,
                     subtree: true
                   });
+                  // Disconnect automatically after initial hydration so INP is never degraded during interaction/animations
+                  var stop = function() { try { observer.disconnect(); } catch (e) {} };
+                  if (document.readyState === 'complete') {
+                    setTimeout(stop, 1200);
+                  } else {
+                    window.addEventListener('load', function() { setTimeout(stop, 1200); }, { once: true });
+                    setTimeout(stop, 4000);
+                  }
                 } catch (e) {}
               })();
             `,
@@ -107,6 +144,7 @@ export default function RootLayout({
         >
           <ToastProvider>
             {children}
+            <PwaProvider />
           </ToastProvider>
         </ThemeProvider>
       </body>

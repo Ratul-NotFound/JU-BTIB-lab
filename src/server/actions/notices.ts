@@ -1,25 +1,39 @@
 "use server";
 
-import { revalidatePath, unstable_cache } from "next/cache";
+import { unstable_cache } from "next/cache";
 import { db } from "@/lib/db";
-import { requireRole } from "@/lib/auth-guard";
+import { requireAuth, requireRole } from "@/lib/auth-guard";
+import { formatActionError } from "@/lib/action-error";
+import { safeAssetUrlSchema } from "@/server/validators/schemas";
 import { Role, NoticeCategory, NoticePriority, NoticeAudience } from "@prisma/client";
 import { invalidateCache, CACHE_TAGS } from "@/server/cache";
 import { z } from "zod";
 
 const noticeSchema = z.object({
-  title: z.string().min(2, "Title must be at least 2 characters").max(200, "Title cannot exceed 200 characters"),
-  content: z.string().min(5, "Notice content must be at least 5 characters"),
+  title: z
+    .string()
+    .trim()
+    .min(2, "Title must be at least 2 characters")
+    .max(200, "Title cannot exceed 200 characters"),
+  content: z
+    .string()
+    .trim()
+    .min(5, "Notice content must be at least 5 characters")
+    .max(15000, "Notice content is too long"),
   category: z.nativeEnum(NoticeCategory).default(NoticeCategory.GENERAL),
   priority: z.nativeEnum(NoticePriority).default(NoticePriority.NORMAL),
   targetAudience: z.nativeEnum(NoticeAudience).default(NoticeAudience.ALL),
   pinned: z.boolean().default(false),
   published: z.boolean().default(true),
-  expiresAt: z.string().optional().nullable(),
-  authorName: z.string().optional().nullable(),
-  imageUrl: z.string().optional().nullable(),
-  attachmentUrl: z.string().optional().nullable(),
-  attachmentName: z.string().optional().nullable(),
+  expiresAt: z
+    .string()
+    .optional()
+    .nullable()
+    .refine((v) => !v || !Number.isNaN(Date.parse(v)), "Invalid expiration date"),
+  authorName: z.string().max(150).optional().nullable(),
+  imageUrl: safeAssetUrlSchema,
+  attachmentUrl: safeAssetUrlSchema,
+  attachmentName: z.string().max(200).optional().nullable(),
 });
 
 export type NoticeInput = z.infer<typeof noticeSchema>;
@@ -36,8 +50,8 @@ export async function createNoticeAction(input: NoticeInput) {
 
     const notice = await db.labNotice.create({
       data: {
-        title: validated.title.trim(),
-        content: validated.content.trim(),
+        title: validated.title,
+        content: validated.content,
         category: validated.category,
         priority: validated.priority,
         targetAudience: validated.targetAudience,
@@ -45,8 +59,8 @@ export async function createNoticeAction(input: NoticeInput) {
         published: validated.published,
         expiresAt: validated.expiresAt ? new Date(validated.expiresAt) : null,
         authorName: author,
-        imageUrl: validated.imageUrl?.trim() || null,
-        attachmentUrl: validated.attachmentUrl?.trim() || null,
+        imageUrl: validated.imageUrl || null,
+        attachmentUrl: validated.attachmentUrl || null,
         attachmentName: validated.attachmentName?.trim() || null,
         userId: adminUser.id,
       },
@@ -71,10 +85,6 @@ export async function createNoticeAction(input: NoticeInput) {
     });
 
     invalidateCache(CACHE_TAGS.NOTICES);
-    revalidatePath("/admin/notices");
-    revalidatePath("/portal");
-    revalidatePath("/portal/notices");
-    revalidatePath("/faculty");
 
     return {
       success: true,
@@ -82,12 +92,10 @@ export async function createNoticeAction(input: NoticeInput) {
       notice,
     };
   } catch (error: unknown) {
-    console.error("Create notice error:", error);
-    if (error instanceof z.ZodError) {
-      return { success: false, error: error.errors[0]?.message || "Validation failed." };
-    }
-    const msg = error instanceof Error ? error.message : "Failed to create notice.";
-    return { success: false, error: msg };
+    return {
+      success: false,
+      error: formatActionError(error, "Failed to create notice."),
+    };
   }
 }
 
@@ -97,8 +105,7 @@ export async function createNoticeAction(input: NoticeInput) {
 export async function updateNoticeAction(id: string, input: Partial<NoticeInput>) {
   try {
     const adminUser = await requireRole([Role.SUPER_ADMIN, Role.EDITOR]);
-    const partialSchema = noticeSchema.partial();
-    const validated = partialSchema.parse(input);
+    const validated = noticeSchema.partial().parse(input);
 
     const existing = await db.labNotice.findUnique({ where: { id } });
     if (!existing) {
@@ -108,20 +115,23 @@ export async function updateNoticeAction(id: string, input: Partial<NoticeInput>
     const updated = await db.labNotice.update({
       where: { id },
       data: {
-        ...(validated.title !== undefined && { title: validated.title.trim() }),
-        ...(validated.content !== undefined && { content: validated.content.trim() }),
-        ...(validated.category !== undefined && { category: validated.category }),
-        ...(validated.priority !== undefined && { priority: validated.priority }),
-        ...(validated.targetAudience !== undefined && { targetAudience: validated.targetAudience }),
-        ...(validated.pinned !== undefined && { pinned: validated.pinned }),
-        ...(validated.published !== undefined && { published: validated.published }),
-        ...(validated.expiresAt !== undefined && {
+        ...(input.title !== undefined && validated.title !== undefined && { title: validated.title }),
+        ...(input.content !== undefined && validated.content !== undefined && { content: validated.content }),
+        ...(input.category !== undefined && validated.category !== undefined && { category: validated.category }),
+        ...(input.priority !== undefined && validated.priority !== undefined && { priority: validated.priority }),
+        ...(input.targetAudience !== undefined &&
+          validated.targetAudience !== undefined && { targetAudience: validated.targetAudience }),
+        ...(input.pinned !== undefined && validated.pinned !== undefined && { pinned: validated.pinned }),
+        ...(input.published !== undefined && validated.published !== undefined && { published: validated.published }),
+        ...(input.expiresAt !== undefined && {
           expiresAt: validated.expiresAt ? new Date(validated.expiresAt) : null,
         }),
-        ...(validated.authorName !== undefined && { authorName: validated.authorName?.trim() || null }),
-        ...(validated.imageUrl !== undefined && { imageUrl: validated.imageUrl?.trim() || null }),
-        ...(validated.attachmentUrl !== undefined && { attachmentUrl: validated.attachmentUrl?.trim() || null }),
-        ...(validated.attachmentName !== undefined && { attachmentName: validated.attachmentName?.trim() || null }),
+        ...(input.authorName !== undefined && { authorName: validated.authorName?.trim() || null }),
+        ...(input.imageUrl !== undefined && { imageUrl: validated.imageUrl || null }),
+        ...(input.attachmentUrl !== undefined && { attachmentUrl: validated.attachmentUrl || null }),
+        ...(input.attachmentName !== undefined && {
+          attachmentName: validated.attachmentName?.trim() || null,
+        }),
       },
     });
 
@@ -138,10 +148,6 @@ export async function updateNoticeAction(id: string, input: Partial<NoticeInput>
     });
 
     invalidateCache(CACHE_TAGS.NOTICES);
-    revalidatePath("/admin/notices");
-    revalidatePath("/portal");
-    revalidatePath("/portal/notices");
-    revalidatePath("/faculty");
 
     return {
       success: true,
@@ -149,12 +155,10 @@ export async function updateNoticeAction(id: string, input: Partial<NoticeInput>
       notice: updated,
     };
   } catch (error: unknown) {
-    console.error("Update notice error:", error);
-    if (error instanceof z.ZodError) {
-      return { success: false, error: error.errors[0]?.message || "Validation failed." };
-    }
-    const msg = error instanceof Error ? error.message : "Failed to update notice.";
-    return { success: false, error: msg };
+    return {
+      success: false,
+      error: formatActionError(error, "Failed to update notice."),
+    };
   }
 }
 
@@ -185,25 +189,22 @@ export async function deleteNoticeAction(id: string) {
     });
 
     invalidateCache(CACHE_TAGS.NOTICES);
-    revalidatePath("/admin/notices");
-    revalidatePath("/portal");
-    revalidatePath("/portal/notices");
-    revalidatePath("/faculty");
 
     return { success: true, message: "Notice deleted successfully." };
   } catch (error: unknown) {
-    console.error("Delete notice error:", error);
-    const msg = error instanceof Error ? error.message : "Failed to delete notice.";
-    return { success: false, error: msg };
+    return {
+      success: false,
+      error: formatActionError(error, "Failed to delete notice."),
+    };
   }
 }
 
 /**
- * Super Admin / Editor: Toggle pinned status of a notice.
+ * Super Admin / Editor: Toggle pinned status of a notice (with audit trail).
  */
 export async function togglePinNoticeAction(id: string) {
   try {
-    await requireRole([Role.SUPER_ADMIN, Role.EDITOR]);
+    const adminUser = await requireRole([Role.SUPER_ADMIN, Role.EDITOR]);
 
     const notice = await db.labNotice.findUnique({ where: { id } });
     if (!notice) {
@@ -215,11 +216,19 @@ export async function togglePinNoticeAction(id: string) {
       data: { pinned: !notice.pinned },
     });
 
+    await db.auditLog.create({
+      data: {
+        userId: adminUser.id,
+        userName: adminUser.name,
+        userEmail: adminUser.email,
+        action: "UPDATE",
+        entity: "LabNotice",
+        entityId: id,
+        details: { title: notice.title, pinned: updated.pinned },
+      },
+    });
+
     invalidateCache(CACHE_TAGS.NOTICES);
-    revalidatePath("/admin/notices");
-    revalidatePath("/portal");
-    revalidatePath("/portal/notices");
-    revalidatePath("/faculty");
 
     return {
       success: true,
@@ -227,18 +236,19 @@ export async function togglePinNoticeAction(id: string) {
       pinned: updated.pinned,
     };
   } catch (error: unknown) {
-    console.error("Toggle pin notice error:", error);
-    const msg = error instanceof Error ? error.message : "Failed to toggle pin status.";
-    return { success: false, error: msg };
+    return {
+      success: false,
+      error: formatActionError(error, "Failed to toggle pin status."),
+    };
   }
 }
 
 /**
- * Super Admin / Editor: Toggle published visibility status.
+ * Super Admin / Editor: Toggle published visibility status (with audit trail).
  */
 export async function togglePublishNoticeAction(id: string) {
   try {
-    await requireRole([Role.SUPER_ADMIN, Role.EDITOR]);
+    const adminUser = await requireRole([Role.SUPER_ADMIN, Role.EDITOR]);
 
     const notice = await db.labNotice.findUnique({ where: { id } });
     if (!notice) {
@@ -250,11 +260,19 @@ export async function togglePublishNoticeAction(id: string) {
       data: { published: !notice.published },
     });
 
+    await db.auditLog.create({
+      data: {
+        userId: adminUser.id,
+        userName: adminUser.name,
+        userEmail: adminUser.email,
+        action: updated.published ? "PUBLISH" : "UNPUBLISH",
+        entity: "LabNotice",
+        entityId: id,
+        details: { title: notice.title, published: updated.published },
+      },
+    });
+
     invalidateCache(CACHE_TAGS.NOTICES);
-    revalidatePath("/admin/notices");
-    revalidatePath("/portal");
-    revalidatePath("/portal/notices");
-    revalidatePath("/faculty");
 
     return {
       success: true,
@@ -262,14 +280,15 @@ export async function togglePublishNoticeAction(id: string) {
       published: updated.published,
     };
   } catch (error: unknown) {
-    console.error("Toggle publish notice error:", error);
-    const msg = error instanceof Error ? error.message : "Failed to toggle published status.";
-    return { success: false, error: msg };
+    return {
+      success: false,
+      error: formatActionError(error, "Failed to toggle published status."),
+    };
   }
 }
 
 /**
- * Fetch all notices for the Admin Management Console.
+ * Fetch notices for the Admin Management Console.
  */
 export async function getAllAdminNoticesAction() {
   try {
@@ -277,6 +296,7 @@ export async function getAllAdminNoticesAction() {
 
     const notices = await db.labNotice.findMany({
       orderBy: [{ pinned: "desc" }, { createdAt: "desc" }],
+      take: 200,
     });
 
     return { success: true, data: notices };
@@ -286,9 +306,7 @@ export async function getAllAdminNoticesAction() {
   }
 }
 
-async function fetchDirectPortalNotices(userRole?: Role) {
-  const now = new Date();
-
+async function fetchDirectPublishedNotices(userRole: Role) {
   const audienceFilter =
     userRole === Role.FACULTY
       ? { in: [NoticeAudience.ALL, NoticeAudience.FACULTY_ONLY] }
@@ -299,45 +317,47 @@ async function fetchDirectPortalNotices(userRole?: Role) {
   return await db.labNotice.findMany({
     where: {
       published: true,
-      OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
       ...(audienceFilter ? { targetAudience: audienceFilter } : {}),
     },
-    orderBy: [
-      { pinned: "desc" },
-      { priority: "desc" },
-      { createdAt: "desc" },
-    ],
-    take: 30,
+    orderBy: [{ pinned: "desc" }, { priority: "desc" }, { createdAt: "desc" }],
+    take: 50,
   });
 }
 
-const getCachedPortalNotices = (userRole?: Role) =>
+const getCachedPublishedNoticesByRole = (userRole: Role) =>
   unstable_cache(
-    () => fetchDirectPortalNotices(userRole),
-    [`active-portal-notices-${userRole || "ALL"}`],
+    () => fetchDirectPublishedNotices(userRole),
+    [`active-portal-notices-${userRole}`],
     {
       tags: [CACHE_TAGS.NOTICES],
-      revalidate: 180, // 3 minutes cache
+      revalidate: 180,
     }
   )();
 
 /**
- * Fetch active, published notices for the Portal (Students, Faculty, or Admin view).
- * Automatically filters out expired notices and honors targetAudience.
- * Cached in-memory with tag revalidation.
+ * Fetch active, published notices for the authenticated Portal user.
+ * Always derives targetAudience strictly from the verified server session role
+ * and filters out expired notices dynamically at read time.
  */
-export async function getActivePortalNoticesAction(userRole?: Role) {
+export async function getActivePortalNoticesAction(_ignoredRole?: Role) {
+  void _ignoredRole;
   try {
-    const notices = await getCachedPortalNotices(userRole);
-    return { success: true, data: notices };
-  } catch {
-    // Graceful fallback if executing outside incremental cache context
+    const user = await requireAuth();
+    let notices;
     try {
-      const directNotices = await fetchDirectPortalNotices(userRole);
-      return { success: true, data: directNotices };
-    } catch (fallbackError) {
-      console.error("Get portal notices fallback error:", fallbackError);
-      return { success: false, data: [] };
+      notices = await getCachedPublishedNoticesByRole(user.role);
+    } catch {
+      notices = await fetchDirectPublishedNotices(user.role);
     }
+
+    const now = Date.now();
+    const activeNotices = notices
+      .filter((n) => !n.expiresAt || new Date(n.expiresAt).getTime() > now)
+      .slice(0, 30);
+
+    return { success: true, data: activeNotices };
+  } catch (error) {
+    console.error("Get portal notices error:", error);
+    return { success: false, data: [] };
   }
 }

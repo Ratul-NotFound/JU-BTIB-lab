@@ -6,7 +6,7 @@ import { EquipmentDirectoryClient } from "./equipment-directory-client";
 import { Microscope, FlaskConical, ShieldCheck } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "Equipment & Chemicals | BTIB Lab - Jahangirnagar University",
+  title: "Equipment & Chemicals",
   description:
     "Explore the laboratory equipment, pilot-scale photobioreactors, stirred-tank fermenters, analytical instruments, and chemical reagent inventories of BTIB Laboratory.",
 };

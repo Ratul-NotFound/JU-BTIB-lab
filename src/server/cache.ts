@@ -3,38 +3,109 @@ import { CACHE_TAGS, type CacheTag } from "@/lib/cache-tags";
 
 export { CACHE_TAGS, type CacheTag };
 
+/**
+ * Cross-entity cache tag dependencies: mutating a key automatically invalidates
+ * dependent cached queries that embed relations from that entity.
+ */
+const TAG_DEPENDENCIES: Record<string, CacheTag[]> = {
+  [CACHE_TAGS.RESEARCH_AREAS]: [
+    CACHE_TAGS.PROJECTS,
+    CACHE_TAGS.PUBLICATIONS,
+    CACHE_TAGS.TEAM,
+  ],
+  [CACHE_TAGS.PROJECTS]: [CACHE_TAGS.RESEARCH_AREAS, CACHE_TAGS.TEAM],
+  [CACHE_TAGS.PUBLICATIONS]: [CACHE_TAGS.RESEARCH_AREAS, CACHE_TAGS.TEAM],
+  [CACHE_TAGS.ACTIVITIES]: [CACHE_TAGS.GALLERY],
+  [CACHE_TAGS.GALLERY]: [CACHE_TAGS.ACTIVITIES],
+};
+
 const TAG_TO_PRIMARY_PATHS: Record<string, string[]> = {
-  [CACHE_TAGS.SETTINGS]: ["/"],
-  [CACHE_TAGS.TEAM]: ["/team", "/register", "/admin/faculty", "/faculty"],
-  [CACHE_TAGS.RESEARCH_AREAS]: ["/research"],
-  [CACHE_TAGS.PROJECTS]: ["/projects"],
-  [CACHE_TAGS.PUBLICATIONS]: ["/publications"],
-  [CACHE_TAGS.EQUIPMENT]: ["/equipment", "/portal/book", "/admin/equipment", "/admin/bookings"],
-  [CACHE_TAGS.ACTIVITIES]: ["/activities"],
-  [CACHE_TAGS.GALLERY]: ["/gallery"],
-  [CACHE_TAGS.BLOG]: ["/blog"],
-  [CACHE_TAGS.CONTENT_BLOCKS]: ["/"],
+  [CACHE_TAGS.SETTINGS]: ["/", "/about", "/contact", "/admin/settings", "/sitemap.xml"],
+  [CACHE_TAGS.CONTENT_BLOCKS]: ["/", "/about", "/research", "/admin/settings"],
+  [CACHE_TAGS.TEAM]: [
+    "/team",
+    "/team/[slug]",
+    "/about",
+    "/register",
+    "/admin/faculty",
+    "/admin/team",
+    "/faculty",
+    "/sitemap.xml",
+  ],
+  [CACHE_TAGS.RESEARCH_AREAS]: [
+    "/",
+    "/research",
+    "/research/[slug]",
+    "/admin/research-areas",
+    "/sitemap.xml",
+  ],
+  [CACHE_TAGS.PROJECTS]: [
+    "/",
+    "/projects",
+    "/projects/[slug]",
+    "/admin/projects",
+    "/sitemap.xml",
+  ],
+  [CACHE_TAGS.PUBLICATIONS]: [
+    "/",
+    "/publications",
+    "/admin/publications",
+    "/sitemap.xml",
+  ],
+  [CACHE_TAGS.EQUIPMENT]: [
+    "/equipment",
+    "/portal/book",
+    "/portal/history",
+    "/admin/equipment",
+    "/admin/bookings",
+    "/sitemap.xml",
+  ],
+  [CACHE_TAGS.ACTIVITIES]: [
+    "/activities",
+    "/activities/[slug]",
+    "/admin/activities",
+    "/sitemap.xml",
+  ],
+  [CACHE_TAGS.GALLERY]: ["/", "/gallery", "/admin/gallery", "/sitemap.xml"],
+  [CACHE_TAGS.BLOG]: ["/blog", "/blog/[slug]", "/admin/blog", "/sitemap.xml"],
   [CACHE_TAGS.NOTICES]: ["/portal/notices", "/portal", "/faculty", "/admin/notices"],
+  [CACHE_TAGS.CONTACT]: ["/admin/inbox", "/admin"],
 };
 
 /**
- * Revalidates cache tags and the primary route path so Server Components
- * dynamically refresh without triggering heavy multi-route re-renders.
+ * Revalidates cache tags, cross-entity dependent tags, and all affected static/dynamic routes.
  * ONLY called in Server Actions / Server Components.
  */
 export function invalidateCache(tag: CacheTag | string) {
-  try {
-    revalidateTag(tag);
-  } catch (err) {
-    console.error("revalidateTag error:", err);
+  const tagsToInvalidate = new Set<string>([tag]);
+  const deps = TAG_DEPENDENCIES[tag] || [];
+  for (const dep of deps) {
+    tagsToInvalidate.add(dep);
   }
 
-  const paths = TAG_TO_PRIMARY_PATHS[tag] || ["/"];
-  for (const path of paths) {
+  const pathsToRevalidate = new Set<string>();
+  for (const t of tagsToInvalidate) {
     try {
-      revalidatePath(path);
+      revalidateTag(t);
     } catch (err) {
-      console.error(`revalidatePath error for ${path}:`, err);
+      console.error(`revalidateTag error for ${t}:`, err);
+    }
+
+    const paths = TAG_TO_PRIMARY_PATHS[t] || ["/"];
+    for (const p of paths) {
+      pathsToRevalidate.add(p);
+    }
+  }
+
+  for (const routePath of pathsToRevalidate) {
+    try {
+      if (routePath.includes("[")) {
+        revalidatePath(routePath, "page");
+      } else {
+        revalidatePath(routePath);
+      }
+    } catch (err) {
+      console.error(`revalidatePath error for ${routePath}:`, err);
     }
   }
 }

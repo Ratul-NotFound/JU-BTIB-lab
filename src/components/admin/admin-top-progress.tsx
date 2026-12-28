@@ -13,6 +13,13 @@ export function AdminTopProgress() {
     setNavigating(false);
   }, [pathname, searchParams]);
 
+  // Safety timeout so progress bar never gets stuck if a route navigation aborts
+  React.useEffect(() => {
+    if (!navigating) return;
+    const timeout = setTimeout(() => setNavigating(false), 8000);
+    return () => clearTimeout(timeout);
+  }, [navigating]);
+
   // Intercept internal admin link clicks to start progress bar instantly
   React.useEffect(() => {
     const handleClick = (e: MouseEvent) => {

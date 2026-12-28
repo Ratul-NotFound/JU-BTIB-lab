@@ -2,12 +2,22 @@
 
 import { db } from "@/lib/db";
 import { requireRole } from "@/lib/auth-guard";
-import { teamMemberSchema, type TeamMemberInput } from "@/server/validators/schemas";
+import {
+  teamMemberSchema,
+  teamMemberUpdateSchema,
+  reorderItemsSchema,
+  type TeamMemberInput,
+} from "@/server/validators/schemas";
 import { invalidateCache, CACHE_TAGS } from "@/server/cache";
 import { formatActionError } from "@/lib/action-error";
-import { Role } from "@prisma/client";
-
+import { Prisma, Role } from "@prisma/client";
 import { logAuditAsync } from "@/lib/audit";
+
+function toNullableJson(val: unknown): Prisma.InputJsonValue | typeof Prisma.DbNull | undefined {
+  if (val === undefined) return undefined;
+  if (val === null) return Prisma.DbNull;
+  return val as Prisma.InputJsonValue;
+}
 
 export async function createTeamMember(input: TeamMemberInput) {
   try {
@@ -19,11 +29,11 @@ export async function createTeamMember(input: TeamMemberInput) {
     const member = await db.teamMember.create({
       data: {
         ...data,
-        profileLinks: data.profileLinks ?? undefined,
-        personalProjects: data.personalProjects ?? undefined,
-        personalPublications: data.personalPublications ?? undefined,
-        education: data.education ?? undefined,
-        awards: data.awards ?? undefined,
+        profileLinks: toNullableJson(data.profileLinks),
+        personalProjects: toNullableJson(data.personalProjects),
+        personalPublications: toNullableJson(data.personalPublications),
+        education: toNullableJson(data.education),
+        awards: toNullableJson(data.awards),
         projects: {
           create: projectIds.map((projectId) => ({
             projectId,
@@ -59,31 +69,53 @@ export async function createTeamMember(input: TeamMemberInput) {
 export async function updateTeamMember(id: string, input: Partial<TeamMemberInput>) {
   try {
     const user = await requireRole([Role.SUPER_ADMIN, Role.EDITOR]);
-    const validated = teamMemberSchema.partial().parse(input);
+    const validated = teamMemberUpdateSchema.parse(input);
 
-    const { projectIds, publicationIds, ...data } = validated;
+    const hasProjectIds = input.projectIds !== undefined;
+    const hasPublicationIds = input.publicationIds !== undefined;
 
     const updated = await db.teamMember.update({
       where: { id },
       data: {
-        ...data,
-        profileLinks: data.profileLinks !== undefined ? (data.profileLinks ?? undefined) : undefined,
-        personalProjects: data.personalProjects !== undefined ? (data.personalProjects ?? undefined) : undefined,
-        personalPublications: data.personalPublications !== undefined ? (data.personalPublications ?? undefined) : undefined,
-        education: data.education !== undefined ? (data.education ?? undefined) : undefined,
-        awards: data.awards !== undefined ? (data.awards ?? undefined) : undefined,
-        ...(projectIds !== undefined && {
+        ...(input.name !== undefined && { name: validated.name }),
+        ...(input.slug !== undefined && { slug: validated.slug }),
+        ...(input.category !== undefined && { category: validated.category }),
+        ...(input.title !== undefined && { title: validated.title }),
+        ...(input.bio !== undefined && { bio: validated.bio }),
+        ...(input.photoUrl !== undefined && { photoUrl: validated.photoUrl }),
+        ...(input.email !== undefined && { email: validated.email }),
+        ...(input.interests !== undefined && { interests: validated.interests }),
+        ...(input.joinYear !== undefined && { joinYear: validated.joinYear }),
+        ...(input.leaveYear !== undefined && { leaveYear: validated.leaveYear }),
+        ...(input.order !== undefined && { order: validated.order }),
+        ...(input.published !== undefined && { published: validated.published }),
+        ...(input.profileLinks !== undefined && {
+          profileLinks: toNullableJson(validated.profileLinks),
+        }),
+        ...(input.personalProjects !== undefined && {
+          personalProjects: toNullableJson(validated.personalProjects),
+        }),
+        ...(input.personalPublications !== undefined && {
+          personalPublications: toNullableJson(validated.personalPublications),
+        }),
+        ...(input.education !== undefined && {
+          education: toNullableJson(validated.education),
+        }),
+        ...(input.awards !== undefined && {
+          awards: toNullableJson(validated.awards),
+        }),
+        ...(hasProjectIds && {
           projects: {
             deleteMany: {},
-            create: projectIds.map((projectId) => ({
+            create: (validated.projectIds || []).map((projectId) => ({
               projectId,
             })),
           },
         }),
-        ...(publicationIds !== undefined && {
+        ...(hasPublicationIds && {
           publications: {
             deleteMany: {},
-            create: publicationIds.map((publicationId) => ({
+            create: (validated.publicationIds || []).map((publicationId) => ({
               publicationId,
             })),
           },
@@ -139,16 +171,26 @@ export async function deleteTeamMember(id: string) {
 
 export async function reorderTeamMembers(items: { id: string; order: number }[]) {
   try {
-    await requireRole([Role.SUPER_ADMIN, Role.EDITOR]);
+    const user = await requireRole([Role.SUPER_ADMIN, Role.EDITOR]);
+    const validated = reorderItemsSchema.parse(items);
 
     await db.$transaction(
-      items.map((item) =>
+      validated.map((item) =>
         db.teamMember.update({
           where: { id: item.id },
           data: { order: item.order },
         })
       )
     );
+
+    logAuditAsync({
+      userId: user.id,
+      userName: user.name,
+      userEmail: user.email,
+      action: "UPDATE",
+      entity: "TeamMember",
+      details: { action: "REORDER", count: validated.length },
+    });
 
     invalidateCache(CACHE_TAGS.TEAM);
     return { success: true };

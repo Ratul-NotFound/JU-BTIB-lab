@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { Metadata } from "next";
 import { ArrowLeft, Calendar, Clock, User } from "lucide-react";
 import { getBlogPostBySlug, getBlogPosts } from "@/server/queries/blog";
-import { getBlogPostingJsonLd } from "@/lib/seo";
+import { getBlogPostingJsonLd, safeJsonLd } from "@/lib/seo";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -16,12 +16,19 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const post = await getBlogPostBySlug(slug);
 
   if (!post) {
-    return { title: "Dispatch Not Found | BTIB Lab" };
+    return { title: "Dispatch Not Found" };
   }
 
   return {
-    title: `${post.metaTitle || post.title} | BTIB Lab - Jahangirnagar University`,
+    title: post.metaTitle || post.title,
     description: post.metaDescription || post.excerpt,
+    alternates: { canonical: `/blog/${post.slug}` },
+    openGraph: {
+      type: "article",
+      title: post.metaTitle || post.title,
+      description: post.metaDescription || post.excerpt,
+      ...(post.coverImage ? { images: [{ url: post.coverImage }] } : {}),
+    },
   };
 }
 
@@ -44,13 +51,14 @@ export default async function BlogPostPage({ params }: Props) {
     slug: post.slug,
     publishedAt: post.publishedAt,
     authorName: post.authorName,
+    coverImage: post.coverImage,
   });
 
   return (
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
 
       <article className="max-w-4xl mx-auto px-4 sm:px-8 lg:px-12 py-6 sm:py-16 space-y-6 sm:space-y-12">

@@ -1,7 +1,6 @@
 import * as React from "react";
 import { Metadata } from "next";
-import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
+import { requireAdminPage } from "@/lib/auth-guard";
 import { Role } from "@prisma/client";
 import { getActiveLabFloorActivity, getMasterScheduleAction } from "@/server/actions/booking";
 import { BookingsAdminClient } from "./bookings-admin-client";
@@ -15,15 +14,7 @@ export const metadata: Metadata = {
 };
 
 export default async function AdminBookingsPage() {
-  const session = await auth();
-
-  if (!session?.user) {
-    redirect("/admin/login");
-  }
-
-  if (session.user.role !== Role.SUPER_ADMIN && session.user.role !== Role.EDITOR) {
-    redirect("/portal");
-  }
+  await requireAdminPage([Role.SUPER_ADMIN, Role.EDITOR]);
 
   const [floorSessions, scheduleRes] = await Promise.all([
     getActiveLabFloorActivity().catch((err) => {

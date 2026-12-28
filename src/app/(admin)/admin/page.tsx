@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
+import { requireAdminPage } from "@/lib/auth-guard";
+import { Role } from "@prisma/client";
 import { SpecimenLabel } from "@/components/ui/specimen-label";
 import {
   FlaskConical,
@@ -23,14 +25,7 @@ export const revalidate = 0;
 
 async function getDashboardData() {
   try {
-    const [
-      countsResult,
-      recentAudits,
-      facultyCount,
-      studentsCount,
-      pendingStudentsCount,
-      bookingsCount,
-    ] = await Promise.all([
+    const [countsResult, recentAudits] = await Promise.all([
       db.$queryRaw<{
         areasCount: number;
         projectsCount: number;
@@ -39,42 +34,45 @@ async function getDashboardData() {
         activitiesCount: number;
         postsCount: number;
         unreadMessagesCount: number;
+        facultyCount: number;
+        studentsCount: number;
+        pendingStudentsCount: number;
+        bookingsCount: number;
+        mediaCount: number;
       }[]>`
-        SELECT 
+        SELECT
           (SELECT COUNT(*)::int FROM "ResearchArea") as "areasCount",
           (SELECT COUNT(*)::int FROM "Project") as "projectsCount",
           (SELECT COUNT(*)::int FROM "Publication") as "publicationsCount",
           (SELECT COUNT(*)::int FROM "TeamMember") as "teamCount",
           (SELECT COUNT(*)::int FROM "Activity") as "activitiesCount",
           (SELECT COUNT(*)::int FROM "BlogPost") as "postsCount",
-          (SELECT COUNT(*)::int FROM "ContactMessage" WHERE status = 'NEW') as "unreadMessagesCount"
+          (SELECT COUNT(*)::int FROM "ContactMessage" WHERE status = 'NEW') as "unreadMessagesCount",
+          (SELECT COUNT(*)::int FROM "FacultyProfile") as "facultyCount",
+          (SELECT COUNT(*)::int FROM "StudentProfile") as "studentsCount",
+          (SELECT COUNT(*)::int FROM "StudentProfile" WHERE status = 'PENDING_APPROVAL') as "pendingStudentsCount",
+          (SELECT COUNT(*)::int FROM "EquipmentBooking" WHERE status IN ('CONFIRMED', 'IN_PROGRESS')) as "bookingsCount",
+          (SELECT COUNT(*)::int FROM "Media") as "mediaCount"
       `,
       db.auditLog.findMany({
         take: 6,
         orderBy: { timestamp: "desc" },
       }),
-      db.facultyProfile.count(),
-      db.studentProfile.count(),
-      db.studentProfile.count({ where: { status: "PENDING_APPROVAL" } }),
-      db.equipmentBooking.count({
-        where: { status: { in: ["CONFIRMED", "IN_PROGRESS"] } },
-      }),
     ]);
 
-    const counts = {
-      ...(countsResult[0] || {
-        areasCount: 0,
-        projectsCount: 0,
-        publicationsCount: 0,
-        teamCount: 0,
-        activitiesCount: 0,
-        postsCount: 0,
-        unreadMessagesCount: 0,
-      }),
-      facultyCount,
-      studentsCount,
-      pendingStudentsCount,
-      bookingsCount,
+    const counts = countsResult[0] || {
+      areasCount: 0,
+      projectsCount: 0,
+      publicationsCount: 0,
+      teamCount: 0,
+      activitiesCount: 0,
+      postsCount: 0,
+      unreadMessagesCount: 0,
+      facultyCount: 0,
+      studentsCount: 0,
+      pendingStudentsCount: 0,
+      bookingsCount: 0,
+      mediaCount: 0,
     };
 
     return { counts, recentAudits };
@@ -93,6 +91,7 @@ async function getDashboardData() {
         studentsCount: 0,
         pendingStudentsCount: 0,
         bookingsCount: 0,
+        mediaCount: 0,
       },
       recentAudits: [],
     };
@@ -100,6 +99,7 @@ async function getDashboardData() {
 }
 
 export default async function AdminDashboardPage() {
+  await requireAdminPage([Role.SUPER_ADMIN, Role.EDITOR]);
   const { counts, recentAudits } = await getDashboardData();
 
   const {
@@ -114,6 +114,7 @@ export default async function AdminDashboardPage() {
     studentsCount,
     pendingStudentsCount,
     bookingsCount,
+    mediaCount,
   } = counts;
 
   const STATS = [
@@ -144,7 +145,7 @@ export default async function AdminDashboardPage() {
       count: areasCount,
       href: "/admin/research-areas",
       icon: FlaskConical,
-      tag: "8 DISCIPLINES",
+      tag: `${areasCount} DISCIPLINES`,
     },
     {
       title: "Projects",
@@ -191,7 +192,7 @@ export default async function AdminDashboardPage() {
     },
     {
       title: "Media Assets",
-      count: "Cloudinary",
+      count: mediaCount,
       href: "/admin/media",
       icon: ImageIcon,
       tag: "STORAGE",
