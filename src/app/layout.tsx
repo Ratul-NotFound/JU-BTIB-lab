@@ -3,6 +3,7 @@ import { Geist, Geist_Mono, Newsreader } from "next/font/google";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { ToastProvider } from "@/components/ui/toast";
 import { PwaProvider } from "@/components/providers/pwa-provider";
+import { getSiteSettings } from "@/server/queries/settings";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -24,7 +25,7 @@ const newsreader = Newsreader({
   display: "swap",
 });
 
-export const metadata: Metadata = {
+const BASE_METADATA: Metadata = {
   applicationName: "BTIB Lab",
   title: {
     default: "BTIB Lab — Bioresources Technology & Industrial Biotechnology Laboratory",
@@ -50,14 +51,14 @@ export const metadata: Metadata = {
     title: "BTIB Lab — Bioresources Technology & Industrial Biotechnology Laboratory",
     description:
       "Bioresources Technology and Industrial Biotechnology Laboratory, Department of Biotechnology & Genetic Engineering, Jahangirnagar University.",
-    images: [{ url: "/images/hero-lab.jpg", width: 1200, height: 630, alt: "BTIB Lab Jahangirnagar University" }],
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "BTIB Lab Jahangirnagar University" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "BTIB Lab — Jahangirnagar University",
     description:
       "Bioresources Technology and Industrial Biotechnology Laboratory, Department of Biotechnology & Genetic Engineering, Jahangirnagar University.",
-    images: ["/images/hero-lab.jpg"],
+    images: ["/opengraph-image"],
   },
   icons: {
     icon: [
@@ -74,6 +75,30 @@ export const metadata: Metadata = {
     follow: true,
   },
 };
+
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = await getSiteSettings().catch(() => null);
+  const seoObj =
+    settings?.defaultSeo && typeof settings.defaultSeo === "object"
+      ? (settings.defaultSeo as Record<string, unknown>)
+      : null;
+
+  const googleVerification =
+    typeof seoObj?.googleVerification === "string" && seoObj.googleVerification.trim()
+      ? seoObj.googleVerification.trim()
+      : undefined;
+
+  const customDescription =
+    typeof seoObj?.metaDescription === "string" && seoObj.metaDescription.trim()
+      ? seoObj.metaDescription.trim()
+      : undefined;
+
+  return {
+    ...BASE_METADATA,
+    ...(customDescription ? { description: customDescription } : {}),
+    ...(googleVerification ? { verification: { google: googleVerification } } : {}),
+  };
+}
 
 export const viewport: Viewport = {
   themeColor: [

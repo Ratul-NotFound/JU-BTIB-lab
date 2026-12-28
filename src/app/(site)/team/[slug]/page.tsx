@@ -18,7 +18,7 @@ import {
   Award,
 } from "lucide-react";
 import { getTeamMemberBySlug } from "@/server/queries/team";
-import { getPersonJsonLd, safeJsonLd } from "@/lib/seo";
+import { getBreadcrumbJsonLd, getPersonJsonLd, safeJsonLd } from "@/lib/seo";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -118,12 +118,33 @@ export default async function TeamMemberProfilePage({ params }: Props) {
     notFound();
   }
 
+  const profileLinks =
+    member.profileLinks && typeof member.profileLinks === "object"
+      ? (member.profileLinks as Record<string, string>)
+      : {};
+
   const personJsonLd = getPersonJsonLd({
     name: member.name,
+    slug: member.slug,
     title: member.title,
     email: member.email,
     bio: member.bio,
+    photoUrl: member.photoUrl,
+    researchInterests: Array.isArray(member.interests)
+      ? member.interests.join(", ")
+      : undefined,
+    googleScholar: profileLinks.googleScholar,
+    orcid: profileLinks.orcid,
+    researchGate: profileLinks.researchGate,
+    linkedin: profileLinks.linkedin,
+    website: profileLinks.website,
   });
+
+  const breadcrumbJsonLd = getBreadcrumbJsonLd([
+    { name: "Home", path: "/" },
+    { name: "Team", path: "/team" },
+    { name: member.name, path: `/team/${member.slug}` },
+  ]);
 
   // Collect unique affiliated research areas from connected projects and publications safely
   const uniqueResearchAreasMap = new Map<string, { id: string; title: string; slug: string }>();
@@ -162,11 +183,6 @@ export default async function TeamMemberProfilePage({ params }: Props) {
 
   const affiliatedResearchAreas = Array.from(uniqueResearchAreasMap.values());
 
-  const profileLinks =
-    member.profileLinks && typeof member.profileLinks === "object"
-      ? (member.profileLinks as Record<string, string>)
-      : {};
-
   const personalProjects: PersonalProject[] = Array.isArray(member.personalProjects)
     ? (member.personalProjects as unknown as PersonalProject[])
     : [];
@@ -193,7 +209,9 @@ export default async function TeamMemberProfilePage({ params }: Props) {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: safeJsonLd(personJsonLd) }}
+        dangerouslySetInnerHTML={{
+          __html: safeJsonLd([personJsonLd, breadcrumbJsonLd]),
+        }}
       />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 py-6 sm:py-16 space-y-6 sm:space-y-12">

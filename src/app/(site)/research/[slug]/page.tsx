@@ -5,6 +5,7 @@ import { Metadata } from "next";
 import { ArrowLeft, ExternalLink, FolderKanban, BookOpen } from "lucide-react";
 import { getResearchAreaBySlug } from "@/server/queries/research-areas";
 import { ResearchGlyph } from "@/components/visuals/research-glyphs";
+import { getBreadcrumbJsonLd, safeJsonLd } from "@/lib/seo";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -41,8 +42,18 @@ export default async function ResearchAreaDetailPage({ params }: Props) {
     notFound();
   }
 
+  const breadcrumbJsonLd = getBreadcrumbJsonLd([
+    { name: "Home", path: "/" },
+    { name: "Research", path: "/research" },
+    { name: area.title, path: `/research/${area.slug}` },
+  ]);
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 py-6 sm:py-16 space-y-6 sm:space-y-12">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbJsonLd) }}
+      />
       {/* Breadcrumb Navigation */}
       <div>
         <Link

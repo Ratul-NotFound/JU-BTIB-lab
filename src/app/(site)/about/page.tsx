@@ -18,7 +18,12 @@ import {
 } from "@/server/queries/settings";
 import { getTeamMembers } from "@/server/queries/team";
 import { MemberCategory } from "@prisma/client";
-import { getOrganizationJsonLd, safeJsonLd } from "@/lib/seo";
+import {
+  buildPageMetadata,
+  getBreadcrumbJsonLd,
+  getOrganizationJsonLd,
+  safeJsonLd,
+} from "@/lib/seo";
 import {
   AboutSectionReveal,
   AboutImpactMetrics,
@@ -27,11 +32,18 @@ import {
   AboutStrategicPillars,
 } from "./about-interactive";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "About the Laboratory & History",
   description:
-    "Explore the history, achievements, founding milestones, and academic mission of the Bioresources Technology and Industrial Biotechnology Laboratory from 2012 to present.",
-};
+    "Explore the history, achievements, founding milestones since 2012, and academic mission of BTIB Lab at Jahangirnagar University, led by Prof. Mohammad Shahedur Rahman.",
+  path: "/about",
+  keywords: [
+    "BTIB Lab history",
+    "Prof. Mohammad Shahedur Rahman",
+    "Jahangirnagar University biotechnology",
+    "industrial biotechnology lab Bangladesh",
+  ],
+});
 
 export const revalidate = 60;
 
@@ -65,21 +77,27 @@ export default async function AboutPage() {
   const blockMap = new Map(contentBlocks.map((b) => [b.key, b]));
   const pi = teamMembers[0];
 
-  const organizationJsonLd = getOrganizationJsonLd();
+  const organizationJsonLd = getOrganizationJsonLd(settings);
+  const breadcrumbJsonLd = getBreadcrumbJsonLd([
+    { name: "Home", path: "/" },
+    { name: "About", path: "/about" },
+  ]);
 
   return (
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: safeJsonLd(organizationJsonLd) }}
+        dangerouslySetInnerHTML={{
+          __html: safeJsonLd([organizationJsonLd, breadcrumbJsonLd]),
+        }}
       />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 py-6 sm:py-16 space-y-8 sm:space-y-16">
-        
+
         {/* 1. Institutional Hero & Overview Banner */}
         <section className="p-4 sm:p-8 lg:p-12 rounded-md border border-[var(--border)] bg-[var(--surface)] shadow-xs">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-14 items-center">
-            
+
             <div className="lg:col-span-7 space-y-4 sm:space-y-6">
               {/* Institutional Dual Attribution */}
               <div className="flex items-center gap-2.5 sm:gap-3.5 pb-1">
@@ -174,7 +192,7 @@ export default async function AboutPage() {
           </AboutSectionReveal>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-8 lg:gap-12 items-start">
-            
+
             {/* Left Narrative Column (5 cols) */}
             <div className="lg:col-span-5 space-y-4 sm:space-y-6 lg:sticky lg:top-24">
               <AboutSectionReveal>

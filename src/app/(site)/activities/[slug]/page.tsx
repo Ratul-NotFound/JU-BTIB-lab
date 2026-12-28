@@ -5,6 +5,11 @@ import { notFound } from "next/navigation";
 import { Metadata } from "next";
 import { ArrowLeft, Calendar, Image as ImageIcon, MapPin } from "lucide-react";
 import { getActivityBySlug } from "@/server/queries/activities";
+import {
+  getBreadcrumbJsonLd,
+  getEventJsonLd,
+  safeJsonLd,
+} from "@/lib/seo";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -44,9 +49,21 @@ export default async function ActivityDetailPage({ params }: Props) {
 
   const coverPhoto = activity.coverImage || "/images/hero-lab.jpg";
   const allImages = activity.albums.flatMap((a) => a.images);
+  const eventJsonLd = getEventJsonLd(activity);
+  const breadcrumbJsonLd = getBreadcrumbJsonLd([
+    { name: "Home", path: "/" },
+    { name: "Activities", path: "/activities" },
+    { name: activity.title, path: `/activities/${activity.slug}` },
+  ]);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 py-6 sm:py-16 space-y-6 sm:space-y-12">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: safeJsonLd([eventJsonLd, breadcrumbJsonLd]),
+        }}
+      />
       {/* Back button */}
       <div>
         <Link

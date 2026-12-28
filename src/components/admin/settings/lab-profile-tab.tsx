@@ -36,6 +36,16 @@ const KNOWN_BLOCK_KEYS = new Set([
   "join.thesis",
 ]);
 
+interface SocialLinksMap {
+  googleScholar: string;
+  orcid: string;
+  researchGate: string;
+  linkedin: string;
+  facebook: string;
+  youtube: string;
+  github: string;
+}
+
 interface ProfileBaseline {
   labName: string;
   labShortName: string;
@@ -44,7 +54,29 @@ interface ProfileBaseline {
   contactEmail: string;
   address: string;
   joinThesis: string;
+  googleVerification: string;
+  metaDescription: string;
+  socialLinks: SocialLinksMap;
   extraBlocks: Record<string, string>;
+}
+
+const SOCIAL_FIELDS: { key: keyof SocialLinksMap; label: string; placeholder: string }[] = [
+  { key: "googleScholar", label: "Google Scholar URL", placeholder: "https://scholar.google.com/citations?user=..." },
+  { key: "orcid", label: "ORCID URL", placeholder: "https://orcid.org/0000-0000-0000-0000" },
+  { key: "researchGate", label: "ResearchGate URL", placeholder: "https://www.researchgate.net/lab/..." },
+  { key: "linkedin", label: "LinkedIn URL", placeholder: "https://www.linkedin.com/company/..." },
+  { key: "facebook", label: "Facebook Page URL", placeholder: "https://www.facebook.com/..." },
+  { key: "youtube", label: "YouTube Channel URL", placeholder: "https://www.youtube.com/@..." },
+  { key: "github", label: "GitHub Organization URL", placeholder: "https://github.com/..." },
+];
+
+function extractStringRecord(raw: unknown): Record<string, string> {
+  if (!raw || typeof raw !== "object") return {};
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof v === "string") out[k] = v;
+  }
+  return out;
 }
 
 export function LabProfileTab({
@@ -72,6 +104,8 @@ export function LabProfileTab({
     for (const b of extraBlockDefs) {
       extra[b.key] = getBlockText(blocks, b.key);
     }
+    const rawSeo = extractStringRecord(settings?.defaultSeo);
+    const rawSocial = extractStringRecord(settings?.socialLinks);
     return {
       labName: settings?.labName || "",
       labShortName: settings?.labShortName || "",
@@ -80,6 +114,17 @@ export function LabProfileTab({
       contactEmail: settings?.contactEmail || "",
       address: settings?.address || "",
       joinThesis: getBlockText(blocks, "join.thesis"),
+      googleVerification: rawSeo.googleVerification || "",
+      metaDescription: rawSeo.metaDescription || "",
+      socialLinks: {
+        googleScholar: rawSocial.googleScholar || "",
+        orcid: rawSocial.orcid || "",
+        researchGate: rawSocial.researchGate || "",
+        linkedin: rawSocial.linkedin || "",
+        facebook: rawSocial.facebook || "",
+        youtube: rawSocial.youtube || "",
+        github: rawSocial.github || "",
+      },
       extraBlocks: extra,
     };
   }, [settings, blocks, extraBlockDefs]);
@@ -92,6 +137,15 @@ export function LabProfileTab({
   const [contactEmail, setContactEmail] = React.useState(baseline.contactEmail);
   const [address, setAddress] = React.useState(baseline.address);
   const [joinThesis, setJoinThesis] = React.useState(baseline.joinThesis);
+  const [googleVerification, setGoogleVerification] = React.useState(
+    baseline.googleVerification
+  );
+  const [metaDescription, setMetaDescription] = React.useState(
+    baseline.metaDescription
+  );
+  const [socialLinks, setSocialLinks] = React.useState<SocialLinksMap>(
+    baseline.socialLinks
+  );
   const [extraBlocks, setExtraBlocks] = React.useState<Record<string, string>>(
     baseline.extraBlocks
   );
@@ -104,7 +158,10 @@ export function LabProfileTab({
       departmentName !== baseline.departmentName ||
       institutionName !== baseline.institutionName ||
       contactEmail !== baseline.contactEmail ||
-      address !== baseline.address);
+      address !== baseline.address ||
+      googleVerification !== baseline.googleVerification ||
+      metaDescription !== baseline.metaDescription ||
+      JSON.stringify(socialLinks) !== JSON.stringify(baseline.socialLinks));
 
   const joinDirty = joinThesis !== baseline.joinThesis;
   const extraDirty =
@@ -124,6 +181,9 @@ export function LabProfileTab({
     setContactEmail(baseline.contactEmail);
     setAddress(baseline.address);
     setJoinThesis(baseline.joinThesis);
+    setGoogleVerification(baseline.googleVerification);
+    setMetaDescription(baseline.metaDescription);
+    setSocialLinks(baseline.socialLinks);
     setExtraBlocks(baseline.extraBlocks);
     toast("Unsaved profile changes discarded", "info");
   };
@@ -149,6 +209,19 @@ export function LabProfileTab({
       const tasks: Promise<unknown>[] = [];
 
       if (identityDirty && canEditSettings) {
+        const cleanSocial: Record<string, string> = {};
+        for (const [k, v] of Object.entries(socialLinks)) {
+          const trimmed = v.trim();
+          if (trimmed) cleanSocial[k] = trimmed;
+        }
+        const cleanSeo: Record<string, string> = {};
+        if (googleVerification.trim()) {
+          cleanSeo.googleVerification = googleVerification.trim();
+        }
+        if (metaDescription.trim()) {
+          cleanSeo.metaDescription = metaDescription.trim();
+        }
+
         tasks.push(
           patchSiteSettings({
             labName: labName.trim(),
@@ -157,6 +230,8 @@ export function LabProfileTab({
             institutionName: institutionName.trim(),
             contactEmail: contactEmail.trim(),
             address: address.trim(),
+            defaultSeo: Object.keys(cleanSeo).length > 0 ? cleanSeo : null,
+            socialLinks: Object.keys(cleanSocial).length > 0 ? cleanSocial : null,
           })
         );
       }
@@ -195,6 +270,9 @@ export function LabProfileTab({
         contactEmail: contactEmail.trim(),
         address: address.trim(),
         joinThesis,
+        googleVerification: googleVerification.trim(),
+        metaDescription: metaDescription.trim(),
+        socialLinks,
         extraBlocks,
       });
       toast("Lab profile settings saved", "success");
@@ -292,6 +370,64 @@ export function LabProfileTab({
             onChange={(e) => setJoinThesis(e.target.value)}
             placeholder="BTIB Lab welcomes highly motivated researchers..."
           />
+        </div>
+      </SectionBlock>
+
+      <SectionBlock
+        title="Search Engine &amp; Academic Profiles"
+        description="Connect Google Search Console and official academic/social profiles to boost search credibility."
+        readOnlyReason={!canEditSettings ? "Super Admin Only (View Only)" : undefined}
+      >
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <FieldLabel hint="Short summary shown when your lab appears in Google search results (recommended 140–160 characters).">
+              Default Search Description (Meta Description)
+            </FieldLabel>
+            <Textarea
+              rows={2}
+              disabled={!canEditSettings}
+              value={metaDescription}
+              onChange={(e) => setMetaDescription(e.target.value)}
+              placeholder="Official website of the Bioresources Technology and Industrial Biotechnology Laboratory..."
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <FieldLabel hint="Paste the verification token from Google Search Console (HTML tag method).">
+              Google Search Console Verification Code
+            </FieldLabel>
+            <Input
+              disabled={!canEditSettings}
+              value={googleVerification}
+              onChange={(e) => setGoogleVerification(e.target.value)}
+              placeholder="e.g. abc123XYZ..."
+            />
+          </div>
+
+          <div className="pt-2 border-t border-[var(--border)] space-y-3">
+            <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+              Academic &amp; Social Profile Links
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {SOCIAL_FIELDS.map((field) => (
+                <div key={field.key} className="space-y-1.5">
+                  <FieldLabel>{field.label}</FieldLabel>
+                  <Input
+                    type="url"
+                    disabled={!canEditSettings}
+                    value={socialLinks[field.key]}
+                    onChange={(e) =>
+                      setSocialLinks((prev) => ({
+                        ...prev,
+                        [field.key]: e.target.value,
+                      }))
+                    }
+                    placeholder={field.placeholder}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       </SectionBlock>
 

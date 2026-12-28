@@ -5,6 +5,11 @@ import { Metadata } from "next";
 import { ArrowLeft, Calendar, Layers, Users } from "lucide-react";
 import { getProjectBySlug } from "@/server/queries/projects";
 import { PhotobioreactorScene } from "@/components/visuals/photobioreactor-scene";
+import {
+  getBreadcrumbJsonLd,
+  getResearchProjectJsonLd,
+  safeJsonLd,
+} from "@/lib/seo";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -42,9 +47,21 @@ export default async function ProjectDetailPage({ params }: Props) {
   }
 
   const isLiquidTree = project.slug.includes("liquid-tree") || project.slug.includes("photobioreactor");
+  const projectJsonLd = getResearchProjectJsonLd(project);
+  const breadcrumbJsonLd = getBreadcrumbJsonLd([
+    { name: "Home", path: "/" },
+    { name: "Projects", path: "/projects" },
+    { name: project.title, path: `/projects/${project.slug}` },
+  ]);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 py-6 sm:py-16 space-y-6 sm:space-y-12">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: safeJsonLd([projectJsonLd, breadcrumbJsonLd]),
+        }}
+      />
       {/* Back button */}
       <div>
         <Link

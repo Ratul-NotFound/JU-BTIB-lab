@@ -2,12 +2,14 @@ import * as React from "react";
 import { Metadata } from "next";
 import { getGalleryAlbums } from "@/server/queries/gallery";
 import { GalleryClient } from "./gallery-client";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Photographic Archive",
   description:
     "Photographic documentation of research experiments, microbial specimens, photobioreactor installations, and laboratory milestones at BTIB Lab, Jahangirnagar University.",
-};
+  path: "/gallery",
+});
 
 export const revalidate = 60;
 

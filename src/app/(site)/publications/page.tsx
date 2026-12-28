@@ -2,13 +2,19 @@ import * as React from "react";
 import { Metadata } from "next";
 import { getPublications, getPublicationsTimeline } from "@/server/queries/publications";
 import { PublicationsClient } from "./publications-client";
-import { getScholarlyArticleJsonLd, safeJsonLd } from "@/lib/seo";
+import { buildPageMetadata, getScholarlyArticleJsonLd, safeJsonLd } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Publications & Scholarly Output",
   description:
     "Peer-reviewed research publications, journal articles, and conference proceedings from the Bioresources Technology and Industrial Biotechnology Laboratory, Jahangirnagar University.",
-};
+  path: "/publications",
+  keywords: [
+    "BTIB Lab publications",
+    "Jahangirnagar University biotechnology papers",
+    "microbial biotechnology journal articles",
+  ],
+});
 
 export const revalidate = 60;
 

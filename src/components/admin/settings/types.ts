@@ -56,6 +56,8 @@ export interface SiteSettingsRecord {
   universityLogoUrl?: string | null;
   universityLogoWhiteUrl?: string | null;
   bannerImages?: unknown;
+  socialLinks?: unknown;
+  defaultSeo?: unknown;
 }
 
 export interface ContentBlockRecord {

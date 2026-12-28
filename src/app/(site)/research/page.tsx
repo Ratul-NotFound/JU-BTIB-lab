@@ -9,12 +9,24 @@ import {
   getLiquidTreeInnovationSection,
 } from "@/server/queries/settings";
 import { ResearchGlyph } from "@/components/visuals/research-glyphs";
+import {
+  buildPageMetadata,
+  getCollectionPageJsonLd,
+  safeJsonLd,
+} from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Research Scope & Disciplines",
   description:
-    "Explore the 8 multidisciplinary research divisions at BTIB Lab, Jahangirnagar University: Microbial Biotech, Bioprocess Engineering, Algae Photobioreactors, and more.",
-};
+    "Explore the 8 multidisciplinary research divisions at BTIB Lab, Jahangirnagar University: Microbial Biotech, Bioprocess Kinetics, Algae Photobioreactors, and Biomaterials.",
+  path: "/research",
+  keywords: [
+    "microbial biotechnology Bangladesh",
+    "bioprocess engineering Jahangirnagar University",
+    "algae photobioreactor research",
+    "enzyme immobilization Bangladesh",
+  ],
+});
 
 export const revalidate = 60;
 
@@ -93,8 +105,23 @@ export default async function ResearchPage() {
     getLiquidTreeInnovationSection(),
   ]);
 
+  const collectionJsonLd = getCollectionPageJsonLd({
+    name: "Research Disciplines & Scientific Scope — BTIB Lab",
+    description:
+      "Multidisciplinary research divisions at BTIB Lab, Jahangirnagar University.",
+    path: "/research",
+    items: researchAreas.map((area) => ({
+      name: area.title,
+      path: `/research/${area.slug}`,
+    })),
+  });
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 py-6 sm:py-16 space-y-8 sm:space-y-16">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(collectionJsonLd) }}
+      />
       
       {/* 1. Header with Academic Metrics */}
       <section className="space-y-3 sm:space-y-5 max-w-4xl">

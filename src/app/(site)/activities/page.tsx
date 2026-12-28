@@ -2,12 +2,14 @@ import * as React from "react";
 import { Metadata } from "next";
 import { getActivities } from "@/server/queries/activities";
 import { ActivitiesListClient } from "./activities-client";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Activities, Events & Milestones",
   description:
     "Explore recent events, national achievements, field expeditions, symposia, and academic milestones from BTIB Lab at Jahangirnagar University.",
-};
+  path: "/activities",
+});
 
 export const revalidate = 60;
 

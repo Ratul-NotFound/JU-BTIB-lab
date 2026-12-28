@@ -4,12 +4,19 @@ import { Metadata } from "next";
 import { Clock, Mail } from "lucide-react";
 import { getSiteSettings } from "@/server/queries/settings";
 import { ContactForm } from "./contact-form";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Contact & Institutional Location",
   description:
-    "Get in touch with the Bioresources Technology and Industrial Biotechnology Laboratory at Jahangirnagar University, Savar, Dhaka-1342.",
-};
+    "Contact BTIB Lab at Jahangirnagar University, Savar, Dhaka-1342 for M.Sc./Ph.D. thesis opportunities, industrial biotechnology partnerships, and sample testing.",
+  path: "/contact",
+  keywords: [
+    "MSc PhD thesis biotechnology Jahangirnagar University",
+    "join biotechnology research lab JU",
+    "BTIB Lab contact",
+  ],
+});
 
 export const revalidate = 60;
 

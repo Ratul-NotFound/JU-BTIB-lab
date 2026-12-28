@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { Metadata } from "next";
 import { ArrowLeft, Calendar, Clock, User } from "lucide-react";
 import { getBlogPostBySlug, getBlogPosts } from "@/server/queries/blog";
-import { getBlogPostingJsonLd, safeJsonLd } from "@/lib/seo";
+import { getBlogPostingJsonLd, getBreadcrumbJsonLd, safeJsonLd } from "@/lib/seo";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -50,15 +50,26 @@ export default async function BlogPostPage({ params }: Props) {
     excerpt: post.excerpt,
     slug: post.slug,
     publishedAt: post.publishedAt,
+    updatedAt: post.updatedAt,
     authorName: post.authorName,
     coverImage: post.coverImage,
+    category: post.category?.name,
+    tags: Array.isArray(post.tags) ? post.tags.map((t) => t.tag.name) : undefined,
   });
+
+  const breadcrumbJsonLd = getBreadcrumbJsonLd([
+    { name: "Home", path: "/" },
+    { name: "Blog", path: "/blog" },
+    { name: post.title, path: `/blog/${post.slug}` },
+  ]);
 
   return (
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
+        dangerouslySetInnerHTML={{
+          __html: safeJsonLd([jsonLd, breadcrumbJsonLd]),
+        }}
       />
 
       <article className="max-w-4xl mx-auto px-4 sm:px-8 lg:px-12 py-6 sm:py-16 space-y-6 sm:space-y-12">

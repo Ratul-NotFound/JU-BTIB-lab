@@ -4,12 +4,19 @@ import { Metadata } from "next";
 import { ArrowRight } from "lucide-react";
 import { getTeamMembers } from "@/server/queries/team";
 import { TeamClient } from "./team-client";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Research Team & Faculty",
   description:
-    "Meet the researchers, graduate students, and faculty investigators leading biotechnology research at BTIB Lab, Jahangirnagar University.",
-};
+    "Meet the faculty investigators, postdoctoral fellows, Ph.D., and M.Sc. researchers leading biotechnology research at BTIB Lab, Jahangirnagar University.",
+  path: "/team",
+  keywords: [
+    "BTIB Lab team",
+    "Prof. Mohammad Shahedur Rahman",
+    "Jahangirnagar University biotechnology researchers",
+  ],
+});
 
 export const revalidate = 60;
 

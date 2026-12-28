@@ -4,12 +4,14 @@ import Image from "next/image";
 import { Metadata } from "next";
 import { ArrowRight, Calendar, Clock, BookOpen } from "lucide-react";
 import { getBlogPosts } from "@/server/queries/blog";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Blogs & Research Insights",
   description:
     "Scientific blogs, experimental updates, field notes, and biotechnology insights authored by researchers at BTIB Lab, Jahangirnagar University.",
-};
+  path: "/blog",
+});
 
 export const revalidate = 60;
 

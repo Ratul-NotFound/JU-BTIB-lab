@@ -4,20 +4,42 @@ import Image from "next/image";
 import { getEquipmentList } from "@/server/queries/equipment";
 import { EquipmentDirectoryClient } from "./equipment-directory-client";
 import { Microscope, FlaskConical, ShieldCheck } from "lucide-react";
+import {
+  buildPageMetadata,
+  getCollectionPageJsonLd,
+  safeJsonLd,
+} from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Equipment & Chemicals",
   description:
-    "Explore the laboratory equipment, pilot-scale photobioreactors, stirred-tank fermenters, analytical instruments, and chemical reagent inventories of BTIB Laboratory.",
-};
+    "Explore the laboratory equipment, pilot-scale photobioreactors, stirred-tank fermenters, HPLC analytical instruments, and chemical inventories at BTIB Lab, Jahangirnagar University.",
+  path: "/equipment",
+  keywords: [
+    "bioreactor fermentation facility Bangladesh",
+    "HPLC biotechnology lab Jahangirnagar University",
+    "photobioreactor instrumentation",
+  ],
+});
 
 export const revalidate = 60;
 
 export default async function EquipmentPage() {
   const items = await getEquipmentList(false);
+  const collectionJsonLd = getCollectionPageJsonLd({
+    name: "Laboratory Equipment & Analytical Instrumentation — BTIB Lab",
+    description:
+      "Pilot-scale photobioreactors, fermenters, and analytical instruments at BTIB Lab, Jahangirnagar University.",
+    path: "/equipment",
+    items: items.slice(0, 50).map((item) => ({ name: item.name })),
+  });
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 py-6 sm:py-16 space-y-8 sm:space-y-12">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(collectionJsonLd) }}
+      />
       {/* 1. Institutional Hero & Overview Banner */}
       <section className="p-4 sm:p-8 lg:p-12 rounded-md border border-[var(--border)] bg-[var(--surface)] shadow-xs relative overflow-hidden">
         <div className="relative z-10 space-y-4 sm:space-y-6 max-w-4xl">

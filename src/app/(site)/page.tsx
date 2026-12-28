@@ -1,4 +1,5 @@
 import * as React from "react";
+import type { Metadata } from "next";
 import {
   getSiteSettings,
   getLandingPillarsSection,
@@ -13,7 +14,25 @@ import { LabIntroSection } from "@/components/site/lab-intro-section";
 import { ResearchPillars } from "@/components/site/research-pillars";
 import { FeaturedProjectsSection } from "@/components/site/featured-projects-section";
 import { ShortGallerySection } from "@/components/site/short-gallery-section";
-import { getOrganizationJsonLd, safeJsonLd } from "@/lib/seo";
+import {
+  buildPageMetadata,
+  getOrganizationJsonLd,
+  getWebSiteJsonLd,
+  safeJsonLd,
+} from "@/lib/seo";
+
+export const metadata: Metadata = buildPageMetadata({
+  description:
+    "Bioresources Technology & Industrial Biotechnology Laboratory (BTIB Lab), Jahangirnagar University — microbial biotechnology, bioprocess kinetics, enzyme immobilization, and Bangladesh's 250L Liquid-Tree photobioreactor.",
+  path: "/",
+  keywords: [
+    "BTIB Lab Jahangirnagar University",
+    "Bioresources Technology and Industrial Biotechnology Laboratory",
+    "Liquid Tree Bangladesh",
+    "biotechnology lab Jahangirnagar University",
+    "microbial biotechnology Bangladesh",
+  ],
+});
 
 export const revalidate = 60;
 
@@ -36,13 +55,16 @@ export default async function HomePage() {
     getHomepageSections(),
   ]);
 
-  const organizationJsonLd = getOrganizationJsonLd();
+  const organizationJsonLd = getOrganizationJsonLd(settings);
+  const webSiteJsonLd = getWebSiteJsonLd();
 
   return (
     <div className="w-full flex flex-col">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: safeJsonLd(organizationJsonLd) }}
+        dangerouslySetInnerHTML={{
+          __html: safeJsonLd([organizationJsonLd, webSiteJsonLd]),
+        }}
       />
       {/* Hero: Clean fullscreen with full name of the lab in the middle */}
       <FullscreenHero
