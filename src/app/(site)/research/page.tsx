@@ -21,6 +21,8 @@ export const metadata: Metadata = buildPageMetadata({
     "Explore the 8 multidisciplinary research divisions at BTIB Lab, Jahangirnagar University: Microbial Biotech, Bioprocess Kinetics, Algae Photobioreactors, and Biomaterials.",
   path: "/research",
   keywords: [
+    "JU BGE research",
+    "Jahangirnagar University biotechnology research",
     "microbial biotechnology Bangladesh",
     "bioprocess engineering Jahangirnagar University",
     "algae photobioreactor research",

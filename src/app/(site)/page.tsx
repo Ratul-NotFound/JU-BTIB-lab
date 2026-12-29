@@ -23,12 +23,16 @@ import {
 
 export const metadata: Metadata = buildPageMetadata({
   description:
-    "Bioresources Technology & Industrial Biotechnology Laboratory (BTIB Lab), Jahangirnagar University — microbial biotechnology, bioprocess kinetics, enzyme immobilization, and Bangladesh's 250L Liquid-Tree photobioreactor.",
+    "Bioresources Technology & Industrial Biotechnology Laboratory (BTIB Lab), Dept. of Biotechnology & Genetic Engineering (JU BGE), Jahangirnagar University — microbial biotech, fermentation kinetics & 250L Liquid-Tree photobioreactor.",
   path: "/",
   keywords: [
+    "JU",
+    "JU BGE",
+    "BGE JU",
+    "JU BTIB",
     "BTIB Lab Jahangirnagar University",
     "Bioresources Technology and Industrial Biotechnology Laboratory",
-    "Liquid Tree Bangladesh",
+    "Liquid Tree Jahangirnagar University",
     "biotechnology lab Jahangirnagar University",
     "microbial biotechnology Bangladesh",
   ],

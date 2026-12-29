@@ -4,22 +4,39 @@ import Image from "next/image";
 import { Metadata } from "next";
 import { ArrowRight, Calendar, Clock, BookOpen } from "lucide-react";
 import { getBlogPosts } from "@/server/queries/blog";
-import { buildPageMetadata } from "@/lib/seo";
+import { buildPageMetadata, getCollectionPageJsonLd, safeJsonLd } from "@/lib/seo";
 
 export const metadata: Metadata = buildPageMetadata({
   title: "Blogs & Research Insights",
   description:
-    "Scientific blogs, experimental updates, field notes, and biotechnology insights authored by researchers at BTIB Lab, Jahangirnagar University.",
+    "Scientific blogs, experimental updates, field notes, and biotechnology insights authored by researchers at BTIB Lab (JU BGE), Jahangirnagar University.",
   path: "/blog",
+  keywords: [
+    "JU research blog",
+    "JU BGE news",
+    "biotechnology research Bangladesh",
+    "Jahangirnagar University biotechnology articles",
+  ],
 });
 
 export const revalidate = 60;
 
 export default async function BlogPage() {
   const posts = await getBlogPosts();
+  const collectionJsonLd = getCollectionPageJsonLd({
+    name: "Scientific Articles & Research Insights — BTIB Lab (JU BGE)",
+    description:
+      "Research updates and scientific articles from BTIB Lab, Jahangirnagar University.",
+    path: "/blog",
+    items: posts.map((p) => ({ name: p.title, path: `/blog/${p.slug}` })),
+  });
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 py-6 sm:py-16 space-y-6 sm:space-y-12">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(collectionJsonLd) }}
+      />
       {/* Header */}
       <section className="space-y-2 sm:space-y-4 max-w-4xl">
         <h1 className="text-3xl sm:text-4xl lg:text-6xl font-black font-sans tracking-tight text-[var(--text-primary)] leading-[1.12] sm:leading-[1.08]">

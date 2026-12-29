@@ -38,8 +38,8 @@ export function buildPageMetadata({
 }): Metadata {
   const canonicalPath = path === "/" ? "/" : path.startsWith("/") ? path : `/${path}`;
   const fullTitle = title
-    ? `${title} | BTIB Lab — Jahangirnagar University`
-    : "BTIB Lab — Bioresources Technology & Industrial Biotechnology Laboratory";
+    ? `${title} | BTIB Lab — JU BGE, Jahangirnagar University`
+    : "BTIB Lab (JU BGE) — Biotechnology Laboratory, Jahangirnagar University";
   const ogImage = image || "/opengraph-image";
 
   return {
@@ -48,6 +48,10 @@ export function buildPageMetadata({
     ...(keywords && keywords.length > 0 ? { keywords } : {}),
     alternates: {
       canonical: canonicalPath,
+      languages: {
+        en: canonicalPath,
+        "x-default": canonicalPath,
+      },
     },
     openGraph: {
       type,
@@ -123,11 +127,46 @@ export function getOrganizationJsonLd(settings?: {
     name:
       settings?.labName ||
       "Bioresources Technology and Industrial Biotechnology Laboratory (BTIB Lab)",
-    alternateName: settings?.labShortName || "BTIB Lab",
+    alternateName: [
+      settings?.labShortName || "BTIB Lab",
+      "BTIB Lab JU",
+      "JU BTIB Lab",
+      "JU BGE Lab",
+      "BGE JU Biotechnology Laboratory",
+      "JU Labs",
+      "JU Research Lab",
+      "JU Biotechnology Lab",
+      "JU Genetic Engineering Lab",
+      "Bioresource Lab JU",
+      "Bioresources Technology Lab JU",
+      "Biotechnology & Genetic Engineering Lab JU",
+      "Jahangirnagar University Biotechnology Lab",
+      "Jahangirnagar University Research Lab",
+      "Savar Biotechnology Lab",
+      "Bioresources Technology and Industrial Biotechnology Laboratory, JU",
+      "জাহাঙ্গীরনগর বিশ্ববিদ্যালয় বায়োটেকনোলজি ল্যাব",
+      "জাবি বিজিই ল্যাব",
+    ],
     url: baseUrl,
     logo: logoUrl,
     image: logoUrl,
     foundingDate: "2012",
+    areaServed: ["Bangladesh", "Dhaka", "Savar"],
+    knowsAbout: [
+      "Biotechnology",
+      "Genetic Engineering",
+      "Bioresource Technology",
+      "Industrial Biotechnology",
+      "JU Research",
+      "JU BGE Research",
+      "Microbial Biotechnology",
+      "Bioprocess Engineering",
+      "Microalgae Photobioreactor",
+      "Liquid-Tree",
+      "Enzyme Immobilization",
+      "Biomaterials",
+      "Computational Biology",
+    ],
     ...(settings?.contactEmail ? { email: settings.contactEmail } : { email: "rahmanms@bgeju.edu.bd" }),
     founder: {
       "@type": "Person",
@@ -138,7 +177,7 @@ export function getOrganizationJsonLd(settings?: {
       "@type": "PostalAddress",
       streetAddress:
         settings?.departmentName ||
-        "Department of Biotechnology & Genetic Engineering, Jahangirnagar University",
+        "Department of Biotechnology & Genetic Engineering (BGE), Jahangirnagar University",
       addressLocality: "Savar",
       addressRegion: "Dhaka",
       postalCode: "1342",
@@ -156,10 +195,28 @@ export function getOrganizationJsonLd(settings?: {
       availableLanguage: ["English", "Bengali"],
     },
     parentOrganization: {
-      "@type": "CollegeOrUniversity",
-      name: settings?.institutionName || "Jahangirnagar University",
-      url: "https://juniv.edu",
-      logo: `${baseUrl}/images/ju-logo.png`,
+      "@type": "EducationalOrganization",
+      name:
+        settings?.departmentName ||
+        "Department of Biotechnology & Genetic Engineering (BGE), Jahangirnagar University",
+      alternateName: ["JU BGE", "BGE JU", "Department of BGE, JU", "জাবি বিজিই"],
+      url: "https://www.bgeju.edu.bd",
+      parentOrganization: {
+        "@type": "CollegeOrUniversity",
+        name: settings?.institutionName || "Jahangirnagar University",
+        alternateName: [
+          "JU",
+          "Jahangirnagar University Savar",
+          "জাহাঙ্গীরনগর বিশ্ববিদ্যালয়",
+          "জাবি",
+        ],
+        url: "https://juniv.edu",
+        logo: `${baseUrl}/images/ju-logo.png`,
+        sameAs: [
+          "https://en.wikipedia.org/wiki/Jahangirnagar_University",
+          "https://www.wikidata.org/wiki/Q1677949",
+        ],
+      },
     },
     ...(sameAs.length > 0 ? { sameAs } : {}),
   };
@@ -171,12 +228,34 @@ export function getWebSiteJsonLd() {
     "@context": "https://schema.org",
     "@type": "WebSite",
     "@id": `${baseUrl}/#website`,
-    name: "BTIB Lab — Jahangirnagar University",
+    name: "BTIB Lab (JU BGE) — Jahangirnagar University",
+    alternateName: [
+      "BTIB Lab JU",
+      "JU BGE Lab",
+      "Jahangirnagar University Biotechnology Lab",
+    ],
     url: baseUrl,
-    inLanguage: "en",
+    inLanguage: ["en", "bn"],
     publisher: {
       "@id": `${baseUrl}/#organization`,
     },
+  };
+}
+
+export function getFaqPageJsonLd(
+  faqs: { question: string; answer: string }[]
+) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faqs.map((item) => ({
+      "@type": "Question",
+      name: item.question,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: item.answer,
+      },
+    })),
   };
 }
 

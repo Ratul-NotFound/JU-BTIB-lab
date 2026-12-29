@@ -18,7 +18,7 @@ export function SiteFooter() {
               <div className="relative w-8 h-8 sm:w-10 sm:h-10 shrink-0 flex items-center justify-center">
                 <Image
                   src="/images/btib-logo-white.png"
-                  alt="BTIB Laboratory Logo"
+                  alt="BTIB Lab, JU BGE, Jahangirnagar University Logo"
                   width={40}
                   height={40}
                   className="w-full h-full object-contain"
@@ -35,10 +35,10 @@ export function SiteFooter() {
             </p>
             <div className="pt-0.5 text-xs space-y-1">
               <div className="text-slate-300 font-medium">
-                Dept. of Biotechnology & Genetic Engineering
+                Dept. of Biotechnology & Genetic Engineering (BGE)
               </div>
               <div className="text-[var(--brand-primary)] font-semibold flex items-center gap-1.5">
-                <span>Jahangirnagar University</span>
+                <span>Jahangirnagar University (JU)</span>
                 <span className="text-slate-600">•</span>
                 <span className="text-slate-400 font-normal">Savar, Dhaka</span>
               </div>
@@ -110,7 +110,7 @@ export function SiteFooter() {
               <div className="relative w-6 h-6 sm:w-8 sm:h-8 shrink-0 flex items-center justify-center">
                 <Image
                   src="/images/ju-logo-white.png"
-                  alt="Jahangirnagar University Crest"
+                  alt="Jahangirnagar University (JU) Crest"
                   width={32}
                   height={32}
                   className="w-full h-full object-contain transition-transform group-hover:scale-105"
@@ -135,7 +135,7 @@ export function SiteFooter() {
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 text-slate-400 hover:text-[var(--brand-primary)] transition-colors group"
                 >
-                  <span className="line-clamp-1">Dept. of BGE</span>
+                  <span className="line-clamp-1">Dept. of BGE, JU</span>
                   <ExternalLink className="w-3 h-3 text-slate-500 group-hover:text-[var(--brand-primary)] transition-colors shrink-0" />
                 </a>
               </li>
@@ -218,7 +218,7 @@ export function SiteFooter() {
                 className="w-full h-full object-contain"
               />
             </div>
-            <span>© {currentYear} BTIB Laboratory · Jahangirnagar University.</span>
+            <span>© {currentYear} BTIB Laboratory · Dept. of BGE, Jahangirnagar University (JU).</span>
           </div>
           <div className="flex items-center gap-3.5 sm:gap-5 text-[11px] sm:text-xs font-sans">
             <Link href="/about" className="text-slate-400 hover:text-white transition-colors">

@@ -38,8 +38,9 @@ export const metadata: Metadata = buildPageMetadata({
     "Explore the history, achievements, founding milestones since 2012, and academic mission of BTIB Lab at Jahangirnagar University, led by Prof. Mohammad Shahedur Rahman.",
   path: "/about",
   keywords: [
-    "BTIB Lab history",
-    "Prof. Mohammad Shahedur Rahman",
+    "BTIB Lab JU BGE",
+    "BGE JU laboratory",
+    "Prof. Mohammad Shahedur Rahman JU",
     "Jahangirnagar University biotechnology",
     "industrial biotechnology lab Bangladesh",
   ],

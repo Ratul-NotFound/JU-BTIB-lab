@@ -1,30 +1,74 @@
 import * as React from "react";
 import Image from "next/image";
 import { Metadata } from "next";
-import { Clock, Mail } from "lucide-react";
+import { Clock, ChevronDown, Mail } from "lucide-react";
 import { getSiteSettings } from "@/server/queries/settings";
 import { ContactForm } from "./contact-form";
-import { buildPageMetadata } from "@/lib/seo";
+import { buildPageMetadata, getFaqPageJsonLd, safeJsonLd } from "@/lib/seo";
 
 export const metadata: Metadata = buildPageMetadata({
   title: "Contact & Institutional Location",
   description:
-    "Contact BTIB Lab at Jahangirnagar University, Savar, Dhaka-1342 for M.Sc./Ph.D. thesis opportunities, industrial biotechnology partnerships, and sample testing.",
+    "Contact BTIB Lab at the Dept. of Biotechnology & Genetic Engineering (JU BGE), Jahangirnagar University, Savar, Dhaka-1342 for M.Sc./Ph.D. thesis opportunities and collaborations.",
   path: "/contact",
   keywords: [
-    "MSc PhD thesis biotechnology Jahangirnagar University",
-    "join biotechnology research lab JU",
-    "BTIB Lab contact",
+    "JU BGE contact",
+    "MSc PhD thesis JU BGE",
+    "join biotechnology research lab Jahangirnagar University",
+    "BTIB Lab Savar Dhaka",
   ],
 });
+
+const CONTACT_FAQS = [
+  {
+    question: "What is BTIB Lab at Jahangirnagar University (JU BGE)?",
+    answer:
+      "The Bioresources Technology and Industrial Biotechnology Laboratory (BTIB Lab) is a translational research laboratory within the Department of Biotechnology & Genetic Engineering (BGE) at Jahangirnagar University (JU), Savar, Dhaka-1342, established in 2012 and led by Prof. Mohammad Shahedur Rahman.",
+  },
+  {
+    question: "Where is BTIB Lab located inside Jahangirnagar University, Savar?",
+    answer:
+      "BTIB Lab is located in the Department of Biotechnology & Genetic Engineering under the Faculty of Biological Sciences at Jahangirnagar University, Savar, Dhaka-1342, Bangladesh. The campus 250L Liquid-Tree photobioreactor is also deployed at JU.",
+  },
+  {
+    question: "What is the 250L Liquid-Tree photobioreactor at JU?",
+    answer:
+      "Deployed by BTIB Lab at Jahangirnagar University, the 250L Liquid-Tree is Bangladesh's first operational urban microalgae (Chlorella vulgaris) photobioreactor engineered for continuous atmospheric CO2 capture and clean oxygen generation.",
+  },
+  {
+    question: "How can B.Sc., M.Sc., M.Phil., or Ph.D. students join BTIB Lab at JU BGE?",
+    answer:
+      "Prospective thesis students and researchers enrolled in or applying to the Department of Biotechnology & Genetic Engineering (JU BGE) can reach out via the contact form on this page or email rahmanms@bgeju.edu.bd with their CV and research interests.",
+  },
+  {
+    question: "What analytical instruments and fermentation facilities are available at BTIB Lab, JU?",
+    answer:
+      "The laboratory houses automated stirred-tank bioreactors, photobioreactor columns, HPLC analytical systems, a -80°C microbial culture repository, and biomaterials testing equipment.",
+  },
+  {
+    question: "What research labs exist at JU BGE (Jahangirnagar University) and how does BTIB Lab collaborate?",
+    answer:
+      "BTIB Lab is a flagship bioresource and industrial biotechnology research laboratory within the Department of Biotechnology & Genetic Engineering (JU BGE), collaborating across JU labs on microbial bioprospecting, genetic engineering, molecular diagnostics, and sustainable bioprocesses.",
+  },
+  {
+    question: "Does BTIB Lab support genetic engineering and bioresource research at JU?",
+    answer:
+      "Yes. Researchers at BTIB Lab (JU BGE) conduct indigenous bioresource screening, microbial genetics, enzyme engineering, computational biology, and industrial fermentation research for academic and industrial partners across Bangladesh.",
+  },
+];
 
 export const revalidate = 60;
 
 export default async function ContactPage() {
   const settings = await getSiteSettings();
+  const faqJsonLd = getFaqPageJsonLd(CONTACT_FAQS);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 py-6 sm:py-16 space-y-6 sm:space-y-12">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(faqJsonLd) }}
+      />
       {/* Header */}
       <section className="space-y-2 sm:space-y-4 max-w-4xl">
         <h1 className="text-3xl sm:text-4xl lg:text-6xl font-black font-sans tracking-tight text-[var(--text-primary)] leading-[1.12] sm:leading-[1.08]">
@@ -168,6 +212,35 @@ export default async function ContactPage() {
           </div>
         </div>
       </div>
+
+      {/* Frequently Asked Questions (FAQPage Schema) */}
+      <section className="pt-4 sm:pt-8 border-t border-[var(--border)] space-y-4 sm:space-y-6">
+        <div className="space-y-1 max-w-2xl">
+          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+            Frequently Asked Questions
+          </h2>
+          <p className="text-xs sm:text-sm text-[var(--text-muted)] font-light">
+            Common questions about BTIB Lab, the Department of Biotechnology &amp; Genetic Engineering (JU BGE), and research opportunities.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
+          {CONTACT_FAQS.map((faq) => (
+            <details
+              key={faq.question}
+              className="group rounded-md border border-[var(--border)] bg-[var(--surface)] p-4 shadow-xs open:border-[var(--brand-primary)]/40 transition-colors"
+            >
+              <summary className="flex items-center justify-between gap-3 cursor-pointer list-none text-sm font-semibold text-[var(--text-primary)]">
+                <span>{faq.question}</span>
+                <ChevronDown className="w-4 h-4 shrink-0 text-[var(--text-muted)] transition-transform group-open:rotate-180" />
+              </summary>
+              <p className="mt-2.5 text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed font-light">
+                {faq.answer}
+              </p>
+            </details>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }

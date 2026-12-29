@@ -39,7 +39,7 @@ export default function OpenGraphImage() {
                 color: "#2DD4BF",
               }}
             >
-              BTIB LAB · JAHANGIRNAGAR UNIVERSITY
+              BTIB LAB · BGE · JAHANGIRNAGAR UNIVERSITY (JU)
             </span>
             <span style={{ fontSize: "15px", color: "#94A3B8" }}>
               Department of Biotechnology & Genetic Engineering · Savar, Dhaka-1342

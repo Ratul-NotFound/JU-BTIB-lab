@@ -34,7 +34,7 @@ export const DEFAULT_LANDING_PILLARS: LandingPillarsSectionData = {
       title: "Bioresource to Bioproduct",
       description:
         "Our foundational scientific ethos — converting indigenous natural resources into scalable industrial, agricultural, and healthcare solutions.",
-      image: "/images/hero-lab.jpg",
+      image: "/images/pillars/bioresource-to-bioproduct.jpg",
       imageAlt: "Bioresource to Bioproduct Analytical Station",
       link: "/about",
       order: 1,
@@ -46,7 +46,7 @@ export const DEFAULT_LANDING_PILLARS: LandingPillarsSectionData = {
       title: "Indigenous Bioprospecting",
       description:
         "Isolating, cataloging, and characterizing extremophilic bacterial, fungal, and microalgal strains from diverse ecosystems across Bangladesh.",
-      image: "/images/domains/microbial-biotech.jpg",
+      image: "/images/pillars/indigenous-bioprospecting.jpg",
       imageAlt: "Microbial Culture and Bioprospecting",
       link: "/research",
       order: 2,
@@ -58,7 +58,7 @@ export const DEFAULT_LANDING_PILLARS: LandingPillarsSectionData = {
       title: "Bioprocess Kinetics",
       description:
         "Bridging molecular biology with chemical engineering through digital parameter telemetry, Monod kinetic rates, and automated bioreactors.",
-      image: "/images/facilities/cleanroom-pilot.jpg",
+      image: "/images/pillars/bioprocess-kinetics.jpg",
       imageAlt: "Cleanroom Pilot Fermentation Suite",
       link: "/equipment",
       order: 3,
@@ -70,7 +70,7 @@ export const DEFAULT_LANDING_PILLARS: LandingPillarsSectionData = {
       title: "Circular Bioeconomy",
       description:
         "Translating benchtop discoveries into field deployments, including 250L urban photobioreactors and compostable agricultural biopolymers.",
-      image: "/images/liquid-tree.jpg",
+      image: "/images/pillars/circular-bioeconomy.jpg",
       imageAlt: "250L Urban Liquid-Tree Photobioreactor Column",
       link: "/projects",
       order: 4,

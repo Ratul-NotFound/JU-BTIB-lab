@@ -28,11 +28,27 @@ const newsreader = Newsreader({
 const BASE_METADATA: Metadata = {
   applicationName: "BTIB Lab",
   title: {
-    default: "BTIB Lab — Bioresources Technology & Industrial Biotechnology Laboratory",
-    template: "%s | BTIB Lab — Jahangirnagar University",
+    default: "BTIB Lab (JU BGE) — Biotechnology Laboratory, Jahangirnagar University",
+    template: "%s | BTIB Lab — JU BGE, Jahangirnagar University",
   },
   description:
-    "Official website of the Bioresources Technology and Industrial Biotechnology Laboratory, Department of Biotechnology & Genetic Engineering, Jahangirnagar University, Savar, Dhaka-1342, Bangladesh.",
+    "Official website of the Bioresources Technology and Industrial Biotechnology Laboratory (BTIB Lab), Department of Biotechnology & Genetic Engineering (JU BGE), Jahangirnagar University, Savar, Dhaka-1342, Bangladesh.",
+  keywords: [
+    "JU",
+    "JU BGE",
+    "BGE JU",
+    "JU labs",
+    "JU research",
+    "JU BTIB Lab",
+    "JU biotechnology lab",
+    "JU genetic engineering",
+    "bioresource lab JU",
+    "Jahangirnagar University biotechnology",
+    "Jahangirnagar University research lab",
+    "Department of Biotechnology and Genetic Engineering JU",
+    "Liquid Tree JU",
+    "BTIB Lab Savar Dhaka",
+  ],
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
@@ -47,17 +63,17 @@ const BASE_METADATA: Metadata = {
   ),
   openGraph: {
     type: "website",
-    siteName: "BTIB Lab — Jahangirnagar University",
-    title: "BTIB Lab — Bioresources Technology & Industrial Biotechnology Laboratory",
+    siteName: "BTIB Lab — JU BGE, Jahangirnagar University",
+    title: "BTIB Lab (JU BGE) — Biotechnology Laboratory, Jahangirnagar University",
     description:
-      "Bioresources Technology and Industrial Biotechnology Laboratory, Department of Biotechnology & Genetic Engineering, Jahangirnagar University.",
-    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "BTIB Lab Jahangirnagar University" }],
+      "Bioresources Technology and Industrial Biotechnology Laboratory, Department of Biotechnology & Genetic Engineering (JU BGE), Jahangirnagar University.",
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "BTIB Lab — JU BGE, Jahangirnagar University" }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "BTIB Lab — Jahangirnagar University",
+    title: "BTIB Lab (JU BGE) — Jahangirnagar University",
     description:
-      "Bioresources Technology and Industrial Biotechnology Laboratory, Department of Biotechnology & Genetic Engineering, Jahangirnagar University.",
+      "Bioresources Technology and Industrial Biotechnology Laboratory, Department of Biotechnology & Genetic Engineering (JU BGE), Jahangirnagar University.",
     images: ["/opengraph-image"],
   },
   icons: {
