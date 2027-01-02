@@ -222,7 +222,7 @@ export default async function AdminDashboardPage() {
           <Link
             href="/admin/settings"
             prefetch={false}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-raised)] transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium border border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)] hover:bg-[var(--admin-ink)] hover:text-[var(--admin-ink-fg)] hover:border-[var(--admin-ink)] transition-colors"
           >
             <Settings className="w-3.5 h-3.5" />
             <span>Site Settings</span>
@@ -230,7 +230,7 @@ export default async function AdminDashboardPage() {
           <Link
             href="/admin/audit-logs"
             prefetch={false}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-raised)] transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium border border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)] hover:bg-[var(--admin-ink)] hover:text-[var(--admin-ink-fg)] hover:border-[var(--admin-ink)] transition-colors"
           >
             <ShieldAlert className="w-3.5 h-3.5" />
             <span>Audit Trail</span>
@@ -247,18 +247,26 @@ export default async function AdminDashboardPage() {
               key={stat.title}
               href={stat.href}
               prefetch={false}
-              className={`p-5 rounded border bg-[var(--surface)] hover:border-[var(--bio-teal)] transition-all group flex flex-col justify-between ${
+              className={`p-5 rounded border bg-[var(--surface)] hover:border-[var(--admin-ink)] transition-all group flex flex-col justify-between ${
                 stat.highlight
-                  ? "border-[var(--bio-teal)] ring-1 ring-[var(--bio-teal)]/30"
+                  ? "border-[var(--admin-ink)] ring-1 ring-[var(--admin-ink)]/15"
                   : "border-[var(--border)]"
               }`}
             >
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <div className="w-8 h-8 rounded border border-[var(--border)] bg-[var(--surface-raised)] flex items-center justify-center text-[var(--text-secondary)] group-hover:text-[var(--bio-teal)] group-hover:border-[var(--bio-teal)] transition-colors">
+                  <div className="w-8 h-8 rounded border border-[var(--border)] bg-[var(--surface-raised)] flex items-center justify-center text-[var(--text-secondary)] group-hover:bg-[var(--admin-ink)] group-hover:text-[var(--admin-ink-fg)] group-hover:border-[var(--admin-ink)] transition-colors">
                     <Icon className="w-4 h-4" />
                   </div>
-                  <span className="specimen-tag text-[9px]">{stat.tag}</span>
+                  <span
+                    className={
+                      stat.highlight
+                        ? "px-2 py-0.5 rounded text-[9px] font-mono font-bold uppercase tracking-wider bg-[var(--admin-ink)] text-[var(--admin-ink-fg)]"
+                        : "specimen-tag text-[9px]"
+                    }
+                  >
+                    {stat.tag}
+                  </span>
                 </div>
                 <div>
                   <div className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">

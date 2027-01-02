@@ -203,7 +203,7 @@ export function FullscreenHero({
           className="mt-2.5 sm:mt-4 text-xs sm:text-base lg:text-lg text-slate-800 dark:text-slate-100 font-normal leading-relaxed max-w-3xl line-clamp-3 sm:line-clamp-none drop-shadow-[0_1px_2px_rgba(255,255,255,0.7)] dark:drop-shadow-[0_1px_4px_rgba(0,0,0,0.8)] transition-colors duration-300"
         >
           {heroSubheading ||
-            "Pioneering microbial bioprocess kinetics, urban microalgae photobioreactors, and circular bioproducts from Bangladesh's rich ecological bioresources."}
+            "Studying local microbes, running clean fermentation systems, and building practical bioproducts at Jahangirnagar University."}
         </motion.p>
 
         {/* Actions - Touch-Friendly Responsive Buttons */}

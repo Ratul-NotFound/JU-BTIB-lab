@@ -47,7 +47,7 @@ interface HomeBaseline {
 }
 
 function normalizePillars(data?: LandingPillarsSectionData | null): LandingPillarsSectionData {
-  const source = data && data.items?.length ? data : DEFAULT_LANDING_PILLARS;
+  const source = data && Array.isArray(data.items) ? data : DEFAULT_LANDING_PILLARS;
   return {
     sectionTitle: source.sectionTitle || DEFAULT_LANDING_PILLARS.sectionTitle,
     sectionSubtitle: source.sectionSubtitle || DEFAULT_LANDING_PILLARS.sectionSubtitle,
@@ -64,10 +64,9 @@ function normalizePillars(data?: LandingPillarsSectionData | null): LandingPilla
 
 function normalizeSections(data?: HomepageSectionsData | null): HomepageSectionsData {
   const source = data || DEFAULT_HOMEPAGE_SECTIONS;
-  const cards =
-    Array.isArray(source.galleryCards) && source.galleryCards.length > 0
-      ? source.galleryCards
-      : DEFAULT_HOMEPAGE_SECTIONS.galleryCards;
+  const cards = Array.isArray(source.galleryCards)
+    ? source.galleryCards
+    : DEFAULT_HOMEPAGE_SECTIONS.galleryCards;
   return {
     disciplinesTitle: source.disciplinesTitle || DEFAULT_HOMEPAGE_SECTIONS.disciplinesTitle,
     disciplinesSubtitle: source.disciplinesSubtitle || DEFAULT_HOMEPAGE_SECTIONS.disciplinesSubtitle,
@@ -168,6 +167,20 @@ export function HomePageEditor({
   );
 
   const isDirty = heroDirty || pillarsDirty || sectionsDirty;
+  const isDirtyRef = React.useRef(isDirty);
+  isDirtyRef.current = isDirty;
+
+  React.useEffect(() => {
+    if (isDirtyRef.current) return;
+    const next = buildBaseline();
+    setBaseline(next);
+    setHeroHeading(next.heroHeading);
+    setHeroSubheading(next.heroSubheading);
+    setTagline(next.tagline);
+    setHeroSlides(next.slides.map((s, idx) => ({ id: `slide-${idx}`, src: s.src, alt: s.alt })));
+    setPillars(next.pillars);
+    setSections(next.sections);
+  }, [buildBaseline]);
 
   React.useEffect(() => {
     onDirtyChange?.(isDirty);
@@ -322,6 +335,10 @@ export function HomePageEditor({
         toast("Hero description must be at least 10 characters", "error");
         return;
       }
+      if (tagline.trim().length < 2) {
+        toast("Hero badge / tagline must be at least 2 characters", "error");
+        return;
+      }
       if (currentSlidesClean.some((s) => !s.src)) {
         toast("Every hero slideshow item needs a photo", "error");
         return;
@@ -375,14 +392,27 @@ export function HomePageEditor({
 
       await Promise.all(tasks);
 
+      const trimmedHeading = heroHeading.trim();
+      const trimmedSubheading = heroSubheading.trim();
+      const trimmedTagline = tagline.trim();
       const savedBaseline: HomeBaseline = {
-        heroHeading: heroHeading.trim(),
-        heroSubheading: heroSubheading.trim(),
-        tagline: tagline.trim(),
+        heroHeading: trimmedHeading,
+        heroSubheading: trimmedSubheading,
+        tagline: trimmedTagline,
         slides: currentSlidesClean,
         pillars,
         sections,
       };
+      setHeroHeading(trimmedHeading);
+      setHeroSubheading(trimmedSubheading);
+      setTagline(trimmedTagline);
+      setHeroSlides((prev) =>
+        prev.map((s, idx) => ({
+          ...s,
+          src: currentSlidesClean[idx]?.src ?? s.src.trim(),
+          alt: currentSlidesClean[idx]?.alt ?? s.alt.trim(),
+        }))
+      );
       setBaseline(savedBaseline);
       toast("Home Page changes saved", "success");
       router.refresh();
@@ -467,7 +497,7 @@ export function HomePageEditor({
                   type="button"
                   size="sm"
                   onClick={addSlide}
-                  className="min-h-[36px] gap-1.5 text-xs bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white"
+                  className="min-h-[36px] gap-1.5 text-xs bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--btn-primary-fg,#ffffff)]"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Add Photo</span>
@@ -547,7 +577,7 @@ export function HomePageEditor({
               type="button"
               size="sm"
               onClick={addPillar}
-              className="min-h-[36px] gap-1.5 text-xs bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white"
+              className="min-h-[36px] gap-1.5 text-xs bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--btn-primary-fg,#ffffff)]"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Add Pillar</span>
@@ -798,7 +828,7 @@ export function HomePageEditor({
               type="button"
               size="sm"
               onClick={addGalleryCard}
-              className="min-h-[36px] gap-1.5 text-xs bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white"
+              className="min-h-[36px] gap-1.5 text-xs bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--btn-primary-fg,#ffffff)]"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Add Gallery Photo</span>

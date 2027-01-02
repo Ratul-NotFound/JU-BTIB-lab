@@ -88,6 +88,7 @@ interface ScholarDashboardClientProps {
   isRejected: boolean;
   isSuspended?: boolean;
   totalHours: number;
+  totalLogsCount?: number;
   bookings: BookingItem[];
   notices?: DashboardNoticeItem[];
 }
@@ -100,6 +101,7 @@ export function ScholarDashboardClient({
   isRejected,
   isSuspended = false,
   totalHours,
+  totalLogsCount,
   bookings,
   notices = [],
 }: ScholarDashboardClientProps) {
@@ -130,7 +132,11 @@ export function ScholarDashboardClient({
     }
   };
 
-  const now = React.useMemo(() => new Date(), []);
+  const [now, setNow] = React.useState(() => new Date());
+  React.useEffect(() => {
+    const interval = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(interval);
+  }, []);
 
   // Filter urgent or pinned notices for the prominent alert bar
   const urgentOrPinnedNotices = React.useMemo(() => {
@@ -144,7 +150,9 @@ export function ScholarDashboardClient({
   });
 
   const upcomingBookings = bookings.filter(
-    (b) => new Date(b.endTime) > now && b.status === "CONFIRMED"
+    (b) =>
+      new Date(b.endTime) > now &&
+      (b.status === "CONFIRMED" || b.status === "IN_PROGRESS")
   );
 
   const completedBookings = bookings.filter(
@@ -371,7 +379,7 @@ export function ScholarDashboardClient({
             <FileText className="w-4 h-4 text-amber-500" />
           </div>
           <div className="text-2xl sm:text-3xl font-black font-sans text-[var(--text-primary)]">
-            {completedBookings.length}
+            {totalLogsCount ?? completedBookings.length}
           </div>
           <span className="text-[11px] text-[var(--text-muted)] block">Completed experimental runs</span>
         </div>
@@ -460,7 +468,7 @@ export function ScholarDashboardClient({
           ) : (
             <div className="space-y-3">
               {displayedBookings.map((b) => {
-                const isPast = new Date(b.endTime) <= now;
+                const hasStarted = new Date(b.startTime) <= now;
                 const hasLog = Boolean(b.experimentLog);
 
                 return (
@@ -480,6 +488,8 @@ export function ScholarDashboardClient({
                           className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold border ${
                             b.status === "CONFIRMED"
                               ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                              : b.status === "IN_PROGRESS"
+                              ? "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20"
                               : b.status === "COMPLETED"
                               ? "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20"
                               : "bg-slate-500/10 text-slate-600 border-slate-500/20"
@@ -535,7 +545,7 @@ export function ScholarDashboardClient({
                         <span className="px-3 py-1.5 rounded-md text-xs font-mono text-[var(--text-muted)] bg-[var(--surface-raised)]/40 border border-[var(--border)] text-center">
                           Cancelled
                         </span>
-                      ) : !hasLog && (isPast || b.status === "COMPLETED") ? (
+                      ) : !hasLog && (hasStarted || b.status === "COMPLETED") ? (
                         <button
                           type="button"
                           onClick={() => handleOpenLogModal(b)}

@@ -37,13 +37,12 @@ export default async function PublicationsPage() {
         {/* Header */}
         <section className="space-y-2 sm:space-y-4 max-w-4xl">
           <h1 className="text-3xl sm:text-4xl lg:text-6xl font-black font-sans tracking-tight text-[var(--text-primary)] leading-[1.12] sm:leading-[1.08]">
-            Peer-Reviewed Publications & Literature
+            Published Research Papers
           </h1>
 
           <p className="text-xs sm:text-base lg:text-lg text-[var(--text-secondary)] leading-relaxed font-light">
-            Scholarly works from BTIB Lab indexed in international scientific literature, spanning
-            microbial bioprocess kinetics, plant bioresources, molecular biotechnology, and algae
-            photobioreactors at Jahangirnagar University.
+            Peer-reviewed journal articles and conference papers from BTIB Lab at Jahangirnagar University,
+            covering microbial biotechnology, plant bioresources, fermentation, and microalgae systems.
           </p>
         </section>
 

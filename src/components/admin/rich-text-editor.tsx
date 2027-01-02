@@ -18,7 +18,10 @@ import {
   Redo,
   Link as LinkIcon,
   Image as ImageIcon,
+  UploadCloud,
+  Loader2,
 } from "lucide-react";
+import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 
 export interface RichTextEditorProps {
@@ -33,6 +36,10 @@ export function RichTextEditor({
   onChange,
   className,
 }: RichTextEditorProps) {
+  const { toast } = useToast();
+  const [uploadingImage, setUploadingImage] = React.useState(false);
+  const imageInputRef = React.useRef<HTMLInputElement | null>(null);
+
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
@@ -89,6 +96,37 @@ export function RichTextEditor({
     const url = window.prompt("Enter image URL (https:// or /images/...):");
     if (url && isSafeUrl(url)) {
       editor.chain().focus().setImage({ src: url.trim() }).run();
+    }
+  };
+
+  const handleUploadInlineImage = async (file: File) => {
+    setUploadingImage(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("folder", "blog");
+      formData.append("alt", file.name.replace(/\.[^/.]+$/, "") || "Article image");
+
+      const res = await fetch("/api/admin/upload", {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message || "Failed to upload image");
+      }
+
+      const data = await res.json();
+      if (data.url && isSafeUrl(data.url)) {
+        editor.chain().focus().setImage({ src: data.url }).run();
+        toast("Image uploaded and inserted", "success");
+      }
+    } catch (err: unknown) {
+      toast(err instanceof Error ? err.message : "Image upload failed", "error");
+    } finally {
+      if (imageInputRef.current) imageInputRef.current.value = "";
+      setUploadingImage(false);
     }
   };
 
@@ -228,11 +266,37 @@ export function RichTextEditor({
           <LinkIcon className="w-3.5 h-3.5" />
         </button>
 
+        <input
+          ref={imageInputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+          className="hidden"
+          onChange={(e) => {
+            if (e.target.files && e.target.files[0]) {
+              handleUploadInlineImage(e.target.files[0]);
+            }
+          }}
+        />
+
+        <button
+          type="button"
+          disabled={uploadingImage}
+          onClick={() => imageInputRef.current?.click()}
+          className="p-1.5 rounded text-xs hover:bg-[var(--surface-muted)] disabled:opacity-50 transition-colors text-[var(--brand-primary)]"
+          title="Upload Image from Computer"
+        >
+          {uploadingImage ? (
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          ) : (
+            <UploadCloud className="w-3.5 h-3.5" />
+          )}
+        </button>
+
         <button
           type="button"
           onClick={addImage}
           className="p-1.5 rounded text-xs hover:bg-[var(--surface-muted)] transition-colors text-[var(--text-secondary)]"
-          title="Insert Image"
+          title="Insert Image by URL"
         >
           <ImageIcon className="w-3.5 h-3.5" />
         </button>

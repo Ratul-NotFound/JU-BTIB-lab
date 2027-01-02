@@ -14,6 +14,10 @@ export async function createBlogPost(input: BlogPostInput) {
     const user = await requireRole([Role.SUPER_ADMIN, Role.EDITOR]);
     const validated = blogPostSchema.parse(input);
 
+    if (validated.status === PostStatus.SCHEDULED && !validated.publishedAt) {
+      throw new Error("Scheduled articles require a publication date and time.");
+    }
+
     const cleanBody = sanitizeRichHtml(validated.bodyHtml);
     const { tagIds = [], ...data } = validated;
 
@@ -55,6 +59,29 @@ export async function updateBlogPost(id: string, input: Partial<BlogPostInput>) 
     const user = await requireRole([Role.SUPER_ADMIN, Role.EDITOR]);
     const validated = blogPostSchema.partial().parse(input);
 
+    const existing = await db.blogPost.findUnique({
+      where: { id },
+      select: { publishedAt: true, status: true },
+    });
+    if (!existing) {
+      throw new Error("Article not found.");
+    }
+
+    const nextStatus = validated.status ?? existing.status;
+    let nextPublishedAt: Date | null | undefined;
+    if (input.publishedAt !== undefined) {
+      nextPublishedAt = validated.publishedAt ?? null;
+    } else if (nextStatus === PostStatus.PUBLISHED && !existing.publishedAt) {
+      nextPublishedAt = new Date();
+    }
+
+    if (
+      nextStatus === PostStatus.SCHEDULED &&
+      (nextPublishedAt === undefined ? !existing.publishedAt : !nextPublishedAt)
+    ) {
+      throw new Error("Scheduled articles require a publication date and time.");
+    }
+
     const cleanBody =
       input.bodyHtml !== undefined && validated.bodyHtml !== undefined
         ? sanitizeRichHtml(validated.bodyHtml)
@@ -74,11 +101,7 @@ export async function updateBlogPost(id: string, input: Partial<BlogPostInput>) 
         ...(input.authorName !== undefined && { authorName: validated.authorName }),
         ...(input.categoryId !== undefined && { categoryId: validated.categoryId }),
         ...(input.status !== undefined && { status: validated.status }),
-        ...(input.publishedAt !== undefined
-          ? { publishedAt: validated.publishedAt }
-          : input.status === PostStatus.PUBLISHED
-          ? { publishedAt: new Date() }
-          : {}),
+        ...(nextPublishedAt !== undefined && { publishedAt: nextPublishedAt }),
         ...(input.readingTime !== undefined && { readingTime: validated.readingTime }),
         ...(input.metaTitle !== undefined && { metaTitle: validated.metaTitle }),
         ...(input.metaDescription !== undefined && { metaDescription: validated.metaDescription }),

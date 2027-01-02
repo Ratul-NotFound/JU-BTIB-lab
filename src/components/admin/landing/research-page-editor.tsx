@@ -54,7 +54,7 @@ function normalizeLiquidTree(data?: LiquidTreeInnovationData | null): LiquidTree
 function normalizeCapabilities(
   data?: ResearchCapabilitiesSectionData | null
 ): ResearchCapabilitiesSectionData {
-  const source = data && data.items?.length ? data : DEFAULT_RESEARCH_CAPABILITIES;
+  const source = data && Array.isArray(data.items) ? data : DEFAULT_RESEARCH_CAPABILITIES;
   return {
     sectionTitle: source.sectionTitle || DEFAULT_RESEARCH_CAPABILITIES.sectionTitle,
     sectionSubtitle:
@@ -102,6 +102,16 @@ export function ResearchPageEditor({
   const capabilitiesDirty =
     JSON.stringify(capabilities) !== JSON.stringify(baseline.capabilities);
   const isDirty = liquidTreeDirty || capabilitiesDirty;
+  const isDirtyRef = React.useRef(isDirty);
+  isDirtyRef.current = isDirty;
+
+  React.useEffect(() => {
+    if (isDirtyRef.current) return;
+    const next = buildBaseline();
+    setBaseline(next);
+    setLiquidTree(next.liquidTree);
+    setCapabilities(next.capabilities);
+  }, [buildBaseline]);
 
   React.useEffect(() => {
     onDirtyChange?.(isDirty);
@@ -368,7 +378,7 @@ export function ResearchPageEditor({
               type="button"
               size="sm"
               onClick={addCapability}
-              className="min-h-[36px] gap-1.5 text-xs bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white"
+              className="min-h-[36px] gap-1.5 text-xs bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--btn-primary-fg,#ffffff)]"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Add Capability</span>

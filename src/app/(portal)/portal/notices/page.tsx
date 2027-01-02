@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
+import { requireAuth } from "@/lib/auth-guard";
 import { getPortalData } from "@/server/queries/portal";
 import { getActivePortalNoticesAction } from "@/server/actions/notices";
 import { PortalNoticesClient } from "./portal-notices-client";
@@ -15,17 +15,17 @@ export const metadata: Metadata = {
 };
 
 export default async function PortalNoticesPage() {
-  const session = await auth();
-
-  if (!session?.user) {
-    redirect("/login");
+  let verifiedUser;
+  try {
+    verifiedUser = await requireAuth();
+  } catch {
+    redirect("/login?expired=1");
   }
 
-  // portalData is already memoized in memory by PortalLayout (0ms duplicate cost)
-  const portalData = await getPortalData(session.user.id, session.user.email);
+  const portalData = await getPortalData(verifiedUser.id);
 
   if (!portalData) {
-    redirect("/login");
+    redirect("/login?expired=1");
   }
 
   const res = await getActivePortalNoticesAction(portalData.user.role);

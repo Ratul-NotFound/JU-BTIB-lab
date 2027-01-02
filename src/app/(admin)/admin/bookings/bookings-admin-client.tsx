@@ -62,6 +62,7 @@ export interface BookingRecord {
     studentId: string;
     program: string;
     thesisTitle?: string | null;
+    supervisorName?: string | null;
     supervisor?: {
       user: {
         name: string | null;
@@ -79,6 +80,11 @@ export interface BookingRecord {
       name: string | null;
       email: string;
     };
+  } | null;
+  bookedByUser?: {
+    name: string | null;
+    email: string;
+    role: string;
   } | null;
   experimentLog?: {
     id: string;
@@ -176,6 +182,56 @@ export function BookingsAdminClient({ initialFloor, initialBookings }: BookingsA
     });
   }, [bookings, now]);
 
+  const activeFloorSessions = React.useMemo<FloorSession[]>(() => {
+    const byId = new Map<string, FloorSession>();
+
+    for (const s of floorSessions) {
+      const start = new Date(s.startTime);
+      const end = new Date(s.endTime);
+      if (start <= now && end >= now) {
+        byId.set(s.id, {
+          ...s,
+          minutesRemaining: Math.max(0, Math.round((end.getTime() - now.getTime()) / 60000)),
+        });
+      }
+    }
+
+    for (const b of liveBookings) {
+      const end = new Date(b.endTime);
+      byId.set(b.id, {
+        id: b.id,
+        equipmentName: b.equipment.name,
+        equipmentCategory: b.equipment.category,
+        equipmentImageUrl: b.equipment.imageUrl ?? null,
+        scholarName:
+          b.studentProfile?.user?.name ||
+          b.facultyProfile?.user?.name ||
+          b.bookedByUser?.name ||
+          "Lab Staff",
+        scholarEmail:
+          b.studentProfile?.user?.email ||
+          b.facultyProfile?.user?.email ||
+          b.bookedByUser?.email ||
+          "",
+        studentId: b.studentProfile?.studentId ?? null,
+        program: b.studentProfile?.program ?? null,
+        supervisor:
+          b.studentProfile?.supervisor?.user?.name ||
+          b.studentProfile?.supervisorName ||
+          null,
+        purpose: b.purpose,
+        samples: b.samples,
+        startTime: new Date(b.startTime).toISOString(),
+        endTime: end.toISOString(),
+        minutesRemaining: Math.max(0, Math.round((end.getTime() - now.getTime()) / 60000)),
+      });
+    }
+
+    return Array.from(byId.values()).sort(
+      (a, b) => new Date(a.endTime).getTime() - new Date(b.endTime).getTime()
+    );
+  }, [floorSessions, liveBookings, now]);
+
   const cancelledBookings = React.useMemo(() => {
     return bookings.filter((b) => b.status === "CANCELLED");
   }, [bookings]);
@@ -202,6 +258,7 @@ export function BookingsAdminClient({ initialFloor, initialBookings }: BookingsA
       const reserver = (
         b.studentProfile?.user.name ||
         b.facultyProfile?.user.name ||
+        b.bookedByUser?.name ||
         ""
       ).toLowerCase();
       const studentId = (b.studentProfile?.studentId || "").toLowerCase();
@@ -252,7 +309,7 @@ export function BookingsAdminClient({ initialFloor, initialBookings }: BookingsA
           </div>
           <div className="p-3 rounded-md bg-[var(--surface-raised)] border border-[var(--border)] text-center">
             <span className="block text-[10px] text-[var(--text-muted)] uppercase">Live Now</span>
-            <span className="text-lg font-black text-emerald-600 dark:text-emerald-400">{floorSessions.length}</span>
+            <span className="text-lg font-black text-emerald-600 dark:text-emerald-400">{activeFloorSessions.length}</span>
           </div>
           <div className="p-3 rounded-md bg-[var(--surface-raised)] border border-[var(--border)] text-center">
             <span className="block text-[10px] text-[var(--text-muted)] uppercase">Awaiting Log</span>
@@ -291,7 +348,7 @@ export function BookingsAdminClient({ initialFloor, initialBookings }: BookingsA
               <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-emerald-500"></span>
             </div>
             <h2 className="text-base font-bold font-sans text-[var(--text-primary)]">
-              Live Floor Monitor — Active Laboratory Sessions Right Now ({floorSessions.length})
+              Live Floor Monitor — Active Laboratory Sessions Right Now ({activeFloorSessions.length})
             </h2>
           </div>
           <span className="text-xs font-mono text-[var(--text-secondary)]">
@@ -299,7 +356,7 @@ export function BookingsAdminClient({ initialFloor, initialBookings }: BookingsA
           </span>
         </div>
 
-        {floorSessions.length === 0 ? (
+        {activeFloorSessions.length === 0 ? (
           <div className="p-8 text-center rounded-md border border-dashed border-[var(--border)] bg-[var(--surface)]/60 space-y-2">
             <Radio className="w-8 h-8 text-[var(--text-secondary)] mx-auto opacity-40" />
             <p className="text-sm font-semibold text-[var(--text-primary)]">
@@ -311,7 +368,7 @@ export function BookingsAdminClient({ initialFloor, initialBookings }: BookingsA
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {floorSessions.map((session) => (
+            {activeFloorSessions.map((session) => (
               <div
                 key={session.id}
                 className="p-5 rounded-md border border-emerald-500/40 bg-[var(--surface)] shadow-md space-y-4 relative overflow-hidden"
@@ -388,7 +445,7 @@ export function BookingsAdminClient({ initialFloor, initialBookings }: BookingsA
                 onClick={() => setActiveFilter("ALL")}
                 className={`px-2.5 py-1 rounded font-medium transition-all ${
                   activeFilter === "ALL"
-                    ? "bg-[var(--brand-primary)] text-white shadow-2xs font-semibold"
+                    ? "bg-[var(--brand-primary)] text-[var(--btn-primary-fg,#ffffff)] shadow-2xs font-semibold"
                     : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 }`}
               >
@@ -491,16 +548,20 @@ export function BookingsAdminClient({ initialFloor, initialBookings }: BookingsA
                     const reserverName =
                       b.studentProfile?.user?.name ||
                       b.facultyProfile?.user?.name ||
-                      "Lab Scholar";
+                      b.bookedByUser?.name ||
+                      "Lab Staff";
 
                     const reserverSub = b.studentProfile
                       ? `ID: ${b.studentProfile.studentId} · ${b.studentProfile.program.replace("_", " ")}`
                       : b.facultyProfile
                       ? b.facultyProfile.designation
+                      : b.bookedByUser
+                      ? b.bookedByUser.role.replace("_", " ")
                       : "";
 
                     const supervisorName =
                       b.studentProfile?.supervisor?.user?.name ||
+                      b.studentProfile?.supervisorName ||
                       (b.studentProfile ? "Assigned Faculty" : null);
 
                     // Duration in hours
@@ -698,6 +759,8 @@ export function BookingsAdminClient({ initialFloor, initialBookings }: BookingsA
                   className={`px-3 py-1 rounded text-xs font-mono font-bold border ${
                     selectedDossierBooking.status === "CONFIRMED"
                       ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                      : selectedDossierBooking.status === "IN_PROGRESS"
+                      ? "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20"
                       : selectedDossierBooking.status === "COMPLETED"
                       ? "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20"
                       : "bg-red-500/10 text-red-600 border-red-500/20"
@@ -721,11 +784,14 @@ export function BookingsAdminClient({ initialFloor, initialBookings }: BookingsA
                   <span className="font-bold text-sm block">
                     {selectedDossierBooking.studentProfile?.user.name ||
                       selectedDossierBooking.facultyProfile?.user.name ||
-                      "Lab Scholar"}
+                      selectedDossierBooking.bookedByUser?.name ||
+                      "Lab Staff"}
                   </span>
                   <span className="text-[11px] font-mono text-[var(--text-secondary)] block">
                     {selectedDossierBooking.studentProfile?.user.email ||
-                      selectedDossierBooking.facultyProfile?.user.email}
+                      selectedDossierBooking.facultyProfile?.user.email ||
+                      selectedDossierBooking.bookedByUser?.email ||
+                      ""}
                   </span>
                 </div>
 
@@ -743,11 +809,23 @@ export function BookingsAdminClient({ initialFloor, initialBookings }: BookingsA
                       <div className="flex justify-between">
                         <span className="text-[var(--text-muted)]">Supervisor:</span>
                         <span className="text-[var(--brand-primary)]">
-                          {selectedDossierBooking.studentProfile.supervisor?.user.name || "Assigned Faculty"}
+                          {selectedDossierBooking.studentProfile.supervisor?.user.name ||
+                            selectedDossierBooking.studentProfile.supervisorName ||
+                            "Assigned Faculty"}
                         </span>
                       </div>
                     </>
                   )}
+                  {!selectedDossierBooking.studentProfile &&
+                    !selectedDossierBooking.facultyProfile &&
+                    selectedDossierBooking.bookedByUser && (
+                      <div className="flex justify-between">
+                        <span className="text-[var(--text-muted)]">Account Role:</span>
+                        <span className="font-semibold">
+                          {selectedDossierBooking.bookedByUser.role.replace("_", " ")}
+                        </span>
+                      </div>
+                    )}
                   {selectedDossierBooking.facultyProfile && (
                     <div className="flex justify-between">
                       <span className="text-[var(--text-muted)]">Designation:</span>

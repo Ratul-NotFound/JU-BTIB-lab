@@ -355,7 +355,7 @@ export function StickySaveBar({
             size="sm"
             isLoading={isSaving}
             onClick={onSave}
-            className="min-h-[40px] gap-1.5 bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white"
+            className="min-h-[40px] gap-1.5 bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--btn-primary-fg,#ffffff)]"
           >
             <Save className="w-4 h-4" />
             <span>{saveLabel}</span>
@@ -541,7 +541,7 @@ export function ConfirmActionDialog({
             className={`min-h-[40px] ${
               variant === "danger"
                 ? "bg-red-600 hover:bg-red-700 text-white"
-                : "bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white"
+                : "bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--btn-primary-fg,#ffffff)]"
             }`}
           >
             {confirmLabel}

@@ -11,17 +11,27 @@ import { Role, AccountStatus, AcademicProgram, Prisma } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 
+const nonEmptyDefault = (fallback: string, maxLen = 200) =>
+  z.preprocess(
+    (v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
+    z.string().trim().max(maxLen).default(fallback)
+  );
+
 const studentRegisterSchema = z.object({
   name: z.string().trim().min(2, "Name must be at least 2 characters").max(150),
   email: z.string().trim().email("Invalid institutional or student email").max(255),
   password: z
     .string()
     .min(8, "Password must be at least 8 characters")
-    .max(72, "Password cannot exceed 72 characters"),
+    .max(72, "Password cannot exceed 72 characters")
+    .refine(
+      (val) => Buffer.byteLength(val, "utf8") <= 72,
+      "Password cannot exceed 72 bytes"
+    ),
   studentId: z.string().trim().min(3, "Student / Registration ID is required").max(64),
   program: z.nativeEnum(AcademicProgram),
-  department: z.string().max(200).default("Department of Biotechnology & Genetic Engineering"),
-  institution: z.string().max(200).default("Jahangirnagar University"),
+  department: nonEmptyDefault("Department of Biotechnology & Genetic Engineering"),
+  institution: nonEmptyDefault("Jahangirnagar University"),
   sessionYear: z.string().trim().min(4, "Session is required (e.g. 2020-2021)").max(40),
   batch: z.string().max(60).optional(),
   supervisorId: z.string().max(64).optional(),
@@ -235,6 +245,7 @@ export async function approveStudentAction(studentProfileId: string) {
     revalidatePath("/portal");
     revalidatePath("/portal/book");
     revalidatePath("/portal/history");
+    revalidatePath("/portal/profile");
 
     return { success: true, student: updated };
   } catch (error: unknown) {
@@ -303,6 +314,7 @@ export async function rejectStudentAction(studentProfileId: string, reason: stri
     revalidatePath("/portal");
     revalidatePath("/portal/book");
     revalidatePath("/portal/history");
+    revalidatePath("/portal/profile");
 
     return { success: true, student: updated };
   } catch (error: unknown) {
@@ -360,6 +372,8 @@ export async function suspendStudentAction(studentProfileId: string, reason?: st
     revalidatePath("/faculty/students");
     revalidatePath("/portal");
     revalidatePath("/portal/book");
+    revalidatePath("/portal/history");
+    revalidatePath("/portal/profile");
 
     return { success: true };
   } catch (error: unknown) {

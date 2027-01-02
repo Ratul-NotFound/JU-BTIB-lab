@@ -30,6 +30,8 @@ export interface BookingToLog {
     actualHoursUsed: number;
     protocolSummary: string;
     observations?: string | null;
+    verifiedAt?: string | Date | null;
+    verifiedBy?: string | null;
   } | null;
 }
 
@@ -70,6 +72,10 @@ export function PostRunLogModal({
 
   // Initialize or reset form whenever modal opens or booking changes
   React.useEffect(() => {
+    if (!open && closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
     if (open && booking) {
       if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
       if (booking.existingLog) {
@@ -83,8 +89,8 @@ export function PostRunLogModal({
         const start = new Date(booking.startTime);
         const end = new Date(booking.endTime);
         const diffHours = Math.max(
-          0.5,
-          Math.round(((end.getTime() - start.getTime()) / (1000 * 60 * 60)) * 10) / 10
+          0.25,
+          Math.round(((end.getTime() - start.getTime()) / (1000 * 60 * 60)) * 100) / 100
         );
 
         setTitle(`Experimental Run: ${booking.equipmentName}`);
@@ -100,6 +106,8 @@ export function PostRunLogModal({
   }, [booking, open]);
 
   if (!booking) return null;
+
+  const isVerifiedLog = Boolean(booking.existingLog?.verifiedAt);
 
   const startFormatted = new Date(booking.startTime).toLocaleTimeString([], {
     hour: "2-digit",
@@ -141,11 +149,11 @@ export function PostRunLogModal({
 
       if (res.success) {
         setSuccessMsg(res.message || "Post-run log recorded successfully!");
+        router.refresh();
+        if (onSuccess) onSuccess();
         closeTimerRef.current = setTimeout(() => {
           onOpenChange(false);
-          router.refresh();
-          if (onSuccess) onSuccess();
-        }, 1200);
+        }, 900);
       } else {
         setError(res.error || "Failed to save post-run log.");
         setSubmitting(false);
@@ -218,8 +226,19 @@ export function PostRunLogModal({
           )}
         </div>
 
+        {isVerifiedLog && (
+          <div className="p-3.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 text-xs text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
+            <Check className="w-4 h-4 shrink-0" />
+            <span>
+              This experiment log has been verified
+              {booking.existingLog?.verifiedBy ? ` by ${booking.existingLog.verifiedBy}` : ""} and is
+              locked as a permanent record.
+            </span>
+          </div>
+        )}
+
         {/* Form Fields */}
-        <div className="space-y-4">
+        <fieldset disabled={isVerifiedLog} className="space-y-4 disabled:opacity-80">
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-[var(--text-primary)] flex items-center justify-between">
               <span>Experiment Run Title *</span>
@@ -243,8 +262,8 @@ export function PostRunLogModal({
               </label>
               <Input
                 type="number"
-                step="0.1"
-                min="0.1"
+                step="0.05"
+                min="0.05"
                 max="24"
                 required
                 placeholder="e.g. 2.5"
@@ -296,7 +315,7 @@ export function PostRunLogModal({
               className="text-xs bg-[var(--surface)]"
             />
           </div>
-        </div>
+        </fieldset>
 
         {/* Footer Actions */}
         <div className="pt-3 border-t border-[var(--border)] flex items-center justify-end gap-3">
@@ -307,23 +326,25 @@ export function PostRunLogModal({
             className="text-xs h-9 px-4 rounded-md"
             disabled={submitting}
           >
-            Cancel
+            {isVerifiedLog ? "Close" : "Cancel"}
           </Button>
 
-          <Button
-            type="submit"
-            disabled={submitting || Boolean(successMsg)}
-            className="text-xs h-9 px-5 rounded-md bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white shadow-xs"
-          >
-            {submitting ? (
-              <span>Saving Work Log...</span>
-            ) : (
-              <span className="flex items-center gap-1.5">
-                <FileCheck2 className="w-3.5 h-3.5" />
-                <span>Save to Profile &amp; Complete Slot</span>
-              </span>
-            )}
-          </Button>
+          {!isVerifiedLog && (
+            <Button
+              type="submit"
+              disabled={submitting || Boolean(successMsg)}
+              className="text-xs h-9 px-5 rounded-md bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white shadow-xs"
+            >
+              {submitting ? (
+                <span>Saving Work Log...</span>
+              ) : (
+                <span className="flex items-center gap-1.5">
+                  <FileCheck2 className="w-3.5 h-3.5" />
+                  <span>Save to Profile &amp; Complete Slot</span>
+                </span>
+              )}
+            </Button>
+          )}
         </div>
       </form>
     </Dialog>

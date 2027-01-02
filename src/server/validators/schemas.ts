@@ -379,7 +379,11 @@ export const loginSchema = z.object({
   password: z
     .string()
     .min(1, "Password is required")
-    .max(72, "Password exceeds maximum length"),
+    .max(72, "Password exceeds maximum length")
+    .refine(
+      (val) => Buffer.byteLength(val, "utf8") <= 72,
+      "Password cannot exceed 72 bytes"
+    ),
 });
 
 export type LoginInput = z.infer<typeof loginSchema>;

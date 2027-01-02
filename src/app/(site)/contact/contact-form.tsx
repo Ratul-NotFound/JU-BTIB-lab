@@ -32,13 +32,20 @@ function ContactFormInner() {
     setError(null);
 
     try {
-      await submitContactMessage({
+      const res = await submitContactMessage({
         name: formData.name,
         email: formData.email,
         subject: formData.subject,
         message: formData.message,
         honeypot: formData.honeypot || undefined,
       });
+
+      if (!res.success) {
+        setError(
+          res.error || "Failed to dispatch message. Please check the fields and try again."
+        );
+        return;
+      }
 
       setSubmitted(true);
       setFormData({
@@ -65,18 +72,17 @@ function ContactFormInner() {
       <div className="p-8 rounded-md border border-emerald-500/30 bg-emerald-500/5 space-y-4">
         <div className="flex items-center gap-3 text-emerald-500">
           <CheckCircle2 className="w-6 h-6" />
-          <h3 className="text-lg font-bold">Inquiry Dispatched Successfully</h3>
+          <h3 className="text-lg font-bold">Message Sent</h3>
         </div>
         <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-          Thank you for contacting the Bioresources Technology and Industrial Biotechnology Laboratory.
-          Your inquiry has been logged into our laboratory portal and forwarded to the research team.
+          Thank you for contacting BTIB Lab. Your message has been received and forwarded to our research team.
         </p>
         <button
           type="button"
           onClick={() => setSubmitted(false)}
           className="px-4 py-2 rounded text-xs font-mono border border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)] hover:border-[var(--bio-teal)] transition-colors"
         >
-          Send another inquiry
+          Send another message
         </button>
       </div>
     );
@@ -172,12 +178,12 @@ function ContactFormInner() {
         {loading ? (
           <>
             <Loader2 className="w-4 h-4 animate-spin" />
-            <span>Transmitting Inquiry...</span>
+            <span>Sending Message...</span>
           </>
         ) : (
           <>
             <Send className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            <span>Transmit Message</span>
+            <span>Send Message</span>
           </>
         )}
       </button>

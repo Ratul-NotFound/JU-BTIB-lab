@@ -38,6 +38,15 @@ const noticeSchema = z.object({
 
 export type NoticeInput = z.infer<typeof noticeSchema>;
 
+function parseNoticeExpiry(raw?: string | null): Date | null {
+  if (!raw || !raw.trim()) return null;
+  const trimmed = raw.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    return new Date(`${trimmed}T23:59:59+06:00`);
+  }
+  return new Date(trimmed);
+}
+
 /**
  * Super Admin / Editor: Create a new laboratory notice or announcement.
  */
@@ -57,7 +66,7 @@ export async function createNoticeAction(input: NoticeInput) {
         targetAudience: validated.targetAudience,
         pinned: validated.pinned,
         published: validated.published,
-        expiresAt: validated.expiresAt ? new Date(validated.expiresAt) : null,
+        expiresAt: parseNoticeExpiry(validated.expiresAt),
         authorName: author,
         imageUrl: validated.imageUrl || null,
         attachmentUrl: validated.attachmentUrl || null,
@@ -124,7 +133,7 @@ export async function updateNoticeAction(id: string, input: Partial<NoticeInput>
         ...(input.pinned !== undefined && validated.pinned !== undefined && { pinned: validated.pinned }),
         ...(input.published !== undefined && validated.published !== undefined && { published: validated.published }),
         ...(input.expiresAt !== undefined && {
-          expiresAt: validated.expiresAt ? new Date(validated.expiresAt) : null,
+          expiresAt: parseNoticeExpiry(validated.expiresAt),
         }),
         ...(input.authorName !== undefined && { authorName: validated.authorName?.trim() || null }),
         ...(input.imageUrl !== undefined && { imageUrl: validated.imageUrl || null }),

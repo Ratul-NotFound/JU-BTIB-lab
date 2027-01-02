@@ -134,10 +134,12 @@ export function NoticesAdminClient({ initialNotices, adminName }: NoticesAdminCl
   const [attachmentName, setAttachmentName] = React.useState("");
 
   const [submitting, setSubmitting] = React.useState(false);
+  const [formError, setFormError] = React.useState<string | null>(null);
   const [actionMessage, setActionMessage] = React.useState<{ type: "success" | "error"; text: string } | null>(null);
 
   const resetForm = () => {
     setEditingNotice(null);
+    setFormError(null);
     setTitle("");
     setContent("");
     setCategory(NoticeCategory.GENERAL);
@@ -159,6 +161,7 @@ export function NoticesAdminClient({ initialNotices, adminName }: NoticesAdminCl
 
   const handleOpenEdit = (n: LabNoticeItem) => {
     setEditingNotice(n);
+    setFormError(null);
     setTitle(n.title);
     setContent(n.content);
     setCategory(n.category);
@@ -166,7 +169,16 @@ export function NoticesAdminClient({ initialNotices, adminName }: NoticesAdminCl
     setTargetAudience(n.targetAudience);
     setPinned(n.pinned);
     setPublished(n.published);
-    setExpiresAt(n.expiresAt ? new Date(n.expiresAt).toISOString().split("T")[0] : "");
+    setExpiresAt(
+      n.expiresAt
+        ? new Intl.DateTimeFormat("en-CA", {
+            timeZone: "Asia/Dhaka",
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+          }).format(new Date(n.expiresAt))
+        : ""
+    );
     setAuthorName(n.authorName || adminName || "Lab Administration");
     setImageUrl(n.imageUrl || "");
     setAttachmentUrl(n.attachmentUrl || "");
@@ -177,6 +189,7 @@ export function NoticesAdminClient({ initialNotices, adminName }: NoticesAdminCl
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
+    setFormError(null);
     setActionMessage(null);
 
     try {
@@ -203,7 +216,7 @@ export function NoticesAdminClient({ initialNotices, adminName }: NoticesAdminCl
           setDialogOpen(false);
           router.refresh();
         } else {
-          setActionMessage({ type: "error", text: res.error || "Failed to update notice." });
+          setFormError(res.error || "Failed to update notice.");
         }
       } else {
         const res = await createNoticeAction(payload);
@@ -214,12 +227,12 @@ export function NoticesAdminClient({ initialNotices, adminName }: NoticesAdminCl
           resetForm();
           router.refresh();
         } else {
-          setActionMessage({ type: "error", text: res.error || "Failed to create notice." });
+          setFormError(res.error || "Failed to create notice.");
         }
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "An unexpected error occurred.";
-      setActionMessage({ type: "error", text: msg });
+      setFormError(msg);
     } finally {
       setSubmitting(false);
     }
@@ -337,7 +350,7 @@ export function NoticesAdminClient({ initialNotices, adminName }: NoticesAdminCl
 
           <Button
             onClick={handleOpenCreate}
-            className="bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white text-xs px-4 py-2.5 rounded-md flex items-center gap-2 shadow-sm font-semibold"
+            className="bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--btn-primary-fg,#ffffff)] text-xs px-4 py-2.5 rounded-md flex items-center gap-2 shadow-sm font-semibold"
           >
             <PlusCircle className="w-4 h-4" />
             <span>Post New Notice</span>
@@ -670,6 +683,16 @@ export function NoticesAdminClient({ initialNotices, adminName }: NoticesAdminCl
       >
         <div className="pt-2">
           <form onSubmit={handleSubmit} className="space-y-4">
+            {formError && (
+              <div
+                role="alert"
+                className="p-3 rounded-md border border-rose-500/30 bg-rose-500/10 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2"
+              >
+                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                <span>{formError}</span>
+              </div>
+            )}
+
             {/* Title */}
             <div className="space-y-1.5">
               <label className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
@@ -862,7 +885,7 @@ export function NoticesAdminClient({ initialNotices, adminName }: NoticesAdminCl
               <Button
                 type="submit"
                 disabled={submitting}
-                className="bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white text-xs px-5 font-semibold"
+                className="bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--btn-primary-fg,#ffffff)] text-xs px-5 font-semibold"
               >
                 {submitting
                   ? "Saving..."

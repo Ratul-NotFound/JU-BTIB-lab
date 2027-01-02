@@ -37,7 +37,42 @@ const registerMediaSchema = z.object({
     .max(2048)
     .refine(isSafeAssetOrLinkUrl, "URL must be a relative path or valid http(s) URL"),
   alt: z.string().trim().min(1, "Alt text is required").max(300),
+  folder: z.string().trim().max(64).optional(),
 });
+
+export async function GET(req: Request) {
+  try {
+    await requireRole([Role.SUPER_ADMIN, Role.EDITOR]);
+    const { searchParams } = new URL(req.url);
+    const folder = searchParams.get("folder")?.trim();
+    const q = searchParams.get("q")?.trim();
+
+    const items = await db.media.findMany({
+      where: {
+        ...(folder && folder !== "all" ? { folder } : {}),
+        ...(q
+          ? {
+              OR: [
+                { alt: { contains: q, mode: "insensitive" } },
+                { url: { contains: q, mode: "insensitive" } },
+                { folder: { contains: q, mode: "insensitive" } },
+              ],
+            }
+          : {}),
+      },
+      orderBy: { createdAt: "desc" },
+      take: 120,
+    });
+
+    return NextResponse.json({ items });
+  } catch (error: unknown) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ message: error.message }, { status: error.statusCode });
+    }
+    console.error("Media list error:", error);
+    return NextResponse.json({ message: "Error loading media library" }, { status: 500 });
+  }
+}
 
 export async function POST(req: Request) {
   try {

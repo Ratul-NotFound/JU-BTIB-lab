@@ -38,7 +38,13 @@ export function InboxClient({ initialData }: { initialData: MessageItem[] }) {
       setActiveMessage(updatedItem);
       setData((prev) => prev.map((m) => (m.id === item.id ? updatedItem : m)));
       try {
-        await updateContactMessageStatus(item.id, MessageStatus.READ);
+        const res = await updateContactMessageStatus(item.id, MessageStatus.READ);
+        if (!res.success) {
+          setData(previousData);
+          setActiveMessage(item);
+          toast(res.error || "Failed to mark message as read", "error");
+          return;
+        }
         React.startTransition(() => {
           router.refresh();
         });
@@ -60,7 +66,12 @@ export function InboxClient({ initialData }: { initialData: MessageItem[] }) {
     setActiveMessage(null);
 
     try {
-      await updateContactMessageStatus(id, MessageStatus.ARCHIVED);
+      const res = await updateContactMessageStatus(id, MessageStatus.ARCHIVED);
+      if (!res.success) {
+        setData(previousData);
+        toast(res.error || "Archive failed", "error");
+        return;
+      }
       toast("Message moved to archive", "success");
       React.startTransition(() => {
         router.refresh();
@@ -79,7 +90,12 @@ export function InboxClient({ initialData }: { initialData: MessageItem[] }) {
     setActiveMessage(null);
 
     try {
-      await deleteContactMessage(id);
+      const res = await deleteContactMessage(id);
+      if (!res.success) {
+        setData(previousData);
+        toast(res.error || "Delete failed", "error");
+        return;
+      }
       toast("Message deleted", "success");
       React.startTransition(() => {
         router.refresh();

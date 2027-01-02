@@ -31,7 +31,7 @@ interface LogTraceItem {
     name: string;
     category: string;
   };
-  studentProfile: {
+  studentProfile?: {
     studentId: string;
     program: string;
     user: {
@@ -43,7 +43,19 @@ interface LogTraceItem {
         name: string | null;
       };
     } | null;
-  };
+  } | null;
+  loggedByFaculty?: {
+    designation?: string | null;
+    user: {
+      name: string | null;
+      email: string;
+    };
+  } | null;
+  loggedByUser?: {
+    name: string | null;
+    email: string;
+    role: string;
+  } | null;
 }
 
 interface ActivityTracerProps {
@@ -102,8 +114,13 @@ export function ActivityTracerClient({ logs: initialLogs, facultyName }: Activit
     // 2. Search Filter
     if (!searchQuery.trim()) return true;
     const q = searchQuery.toLowerCase();
-    const studentName = log.studentProfile.user.name?.toLowerCase() || "";
-    const studentId = log.studentProfile.studentId.toLowerCase();
+    const studentName = (
+      log.studentProfile?.user?.name ||
+      log.loggedByFaculty?.user?.name ||
+      log.loggedByUser?.name ||
+      ""
+    ).toLowerCase();
+    const studentId = (log.studentProfile?.studentId || "").toLowerCase();
     const title = log.title.toLowerCase();
     const equipment = log.equipment.name.toLowerCase();
     const protocol = log.protocolSummary.toLowerCase();
@@ -241,17 +258,28 @@ export function ActivityTracerClient({ logs: initialLogs, facultyName }: Activit
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="font-bold text-sm text-[var(--text-primary)]">
-                          {log.studentProfile.user.name || "Scholar"}
+                          {log.studentProfile?.user?.name ||
+                            log.loggedByFaculty?.user?.name ||
+                            log.loggedByUser?.name ||
+                            "Lab Researcher"}
                         </span>
                         <span className="font-mono text-xs px-2 py-0.5 rounded bg-[var(--surface-raised)] border border-[var(--border)] text-[var(--text-secondary)]">
-                          {log.studentProfile.studentId}
+                          {log.studentProfile?.studentId ||
+                            log.loggedByFaculty?.designation ||
+                            log.loggedByUser?.role ||
+                            "STAFF"}
                         </span>
-                        <span className="text-[11px] font-mono text-[var(--text-secondary)]">
-                          {log.studentProfile.program.replace("_", " ")}
-                        </span>
+                        {log.studentProfile?.program && (
+                          <span className="text-[11px] font-mono text-[var(--text-secondary)]">
+                            {log.studentProfile.program.replace("_", " ")}
+                          </span>
+                        )}
                       </div>
                       <div className="text-[11px] text-[var(--text-secondary)]">
-                        {log.studentProfile.user.email}
+                        {log.studentProfile?.user?.email ||
+                          log.loggedByFaculty?.user?.email ||
+                          log.loggedByUser?.email ||
+                          ""}
                       </div>
                     </div>
                   </div>

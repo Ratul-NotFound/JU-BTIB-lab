@@ -20,8 +20,21 @@ const TAG_DEPENDENCIES: Record<string, CacheTag[]> = {
 };
 
 const TAG_TO_PRIMARY_PATHS: Record<string, string[]> = {
-  [CACHE_TAGS.SETTINGS]: ["/", "/about", "/contact", "/admin/settings", "/sitemap.xml"],
-  [CACHE_TAGS.CONTENT_BLOCKS]: ["/", "/about", "/research", "/admin/settings"],
+  [CACHE_TAGS.SETTINGS]: [
+    "/",
+    "/about",
+    "/contact",
+    "/admin/settings",
+    "/admin/landing",
+    "/sitemap.xml",
+  ],
+  [CACHE_TAGS.CONTENT_BLOCKS]: [
+    "/",
+    "/about",
+    "/research",
+    "/admin/settings",
+    "/admin/landing",
+  ],
   [CACHE_TAGS.TEAM]: [
     "/team",
     "/team/[slug]",
@@ -106,6 +119,14 @@ export function invalidateCache(tag: CacheTag | string) {
       }
     } catch (err) {
       console.error(`revalidatePath error for ${routePath}:`, err);
+    }
+  }
+
+  if (tagsToInvalidate.has(CACHE_TAGS.SETTINGS)) {
+    try {
+      revalidatePath("/", "layout");
+    } catch (err) {
+      console.error("revalidatePath layout error for SETTINGS:", err);
     }
   }
 }

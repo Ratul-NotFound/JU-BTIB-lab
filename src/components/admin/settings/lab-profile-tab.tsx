@@ -168,6 +168,25 @@ export function LabProfileTab({
     JSON.stringify(extraBlocks) !== JSON.stringify(baseline.extraBlocks);
 
   const isDirty = identityDirty || joinDirty || extraDirty;
+  const isDirtyRef = React.useRef(isDirty);
+  isDirtyRef.current = isDirty;
+
+  React.useEffect(() => {
+    if (isDirtyRef.current) return;
+    const next = buildBaseline();
+    setBaseline(next);
+    setLabName(next.labName);
+    setLabShortName(next.labShortName);
+    setDepartmentName(next.departmentName);
+    setInstitutionName(next.institutionName);
+    setContactEmail(next.contactEmail);
+    setAddress(next.address);
+    setJoinThesis(next.joinThesis);
+    setGoogleVerification(next.googleVerification);
+    setMetaDescription(next.metaDescription);
+    setSocialLinks(next.socialLinks);
+    setExtraBlocks(next.extraBlocks);
+  }, [buildBaseline]);
 
   React.useEffect(() => {
     onDirtyChange?.(isDirty);
@@ -262,7 +281,16 @@ export function LabProfileTab({
 
       await Promise.all(tasks);
 
-      setBaseline({
+      const trimmedSocial: SocialLinksMap = {
+        googleScholar: socialLinks.googleScholar.trim(),
+        orcid: socialLinks.orcid.trim(),
+        researchGate: socialLinks.researchGate.trim(),
+        linkedin: socialLinks.linkedin.trim(),
+        facebook: socialLinks.facebook.trim(),
+        youtube: socialLinks.youtube.trim(),
+        github: socialLinks.github.trim(),
+      };
+      const nextBaseline: ProfileBaseline = {
         labName: labName.trim(),
         labShortName: labShortName.trim(),
         departmentName: departmentName.trim(),
@@ -272,9 +300,19 @@ export function LabProfileTab({
         joinThesis,
         googleVerification: googleVerification.trim(),
         metaDescription: metaDescription.trim(),
-        socialLinks,
+        socialLinks: trimmedSocial,
         extraBlocks,
-      });
+      };
+      setLabName(nextBaseline.labName);
+      setLabShortName(nextBaseline.labShortName);
+      setDepartmentName(nextBaseline.departmentName);
+      setInstitutionName(nextBaseline.institutionName);
+      setContactEmail(nextBaseline.contactEmail);
+      setAddress(nextBaseline.address);
+      setGoogleVerification(nextBaseline.googleVerification);
+      setMetaDescription(nextBaseline.metaDescription);
+      setSocialLinks(nextBaseline.socialLinks);
+      setBaseline(nextBaseline);
       toast("Lab profile settings saved", "success");
       router.refresh();
     } catch (err: unknown) {

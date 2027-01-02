@@ -1,8 +1,7 @@
 import * as React from "react";
 import { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
-import { db } from "@/lib/db";
+import { AuthError, requireFacultyOrAdmin } from "@/lib/auth-guard";
 import { Role } from "@prisma/client";
 import { getFacultyDashboardDataAction } from "@/server/actions/faculty";
 import { getActivePortalNoticesAction } from "@/server/actions/notices";
@@ -17,26 +16,21 @@ export const metadata: Metadata = {
 };
 
 export default async function FacultyDashboardPage() {
-  const session = await auth();
-
-  if (!session?.user) {
-    redirect("/login");
+  let user: Awaited<ReturnType<typeof requireFacultyOrAdmin>>["user"];
+  let facultyProfile: Awaited<ReturnType<typeof requireFacultyOrAdmin>>["facultyProfile"];
+  try {
+    const verified = await requireFacultyOrAdmin();
+    user = verified.user;
+    facultyProfile = verified.facultyProfile;
+  } catch (err) {
+    if (err instanceof AuthError && err.statusCode === 403) {
+      redirect("/portal");
+    }
+    redirect("/login?expired=1");
   }
 
-  if (session.user.role !== Role.FACULTY && session.user.role !== Role.SUPER_ADMIN) {
-    redirect("/portal");
-  }
-
-  // Fetch faculty profile, dashboard data, and active notices in parallel
-  const [facultyProfile, dashboardRes, noticesRes] = await Promise.all([
-    db.facultyProfile
-      .findUnique({
-        where: { userId: session.user.id },
-      })
-      .catch((err) => {
-        console.error("Error fetching faculty profile:", err);
-        return null;
-      }),
+  // Fetch dashboard data and active notices in parallel
+  const [dashboardRes, noticesRes] = await Promise.all([
     getFacultyDashboardDataAction(),
     getActivePortalNoticesAction(Role.FACULTY),
   ]);
@@ -49,8 +43,14 @@ export default async function FacultyDashboardPage() {
     );
   }
 
-  const { supervisedStudents, pendingStudentsCount, recentBookings, pendingLogs } =
-    dashboardRes.data;
+  const {
+    totalStudentsCount,
+    pendingStudentsCount,
+    recentBookings,
+    activeBookingsCount,
+    pendingLogs,
+    totalPendingLogsCount,
+  } = dashboardRes.data;
 
   const notices = noticesRes.success && noticesRes.data ? noticesRes.data : [];
 
@@ -58,14 +58,14 @@ export default async function FacultyDashboardPage() {
 
   return (
     <FacultyDashboardClient
-      facultyName={session.user.name || "Faculty Member"}
+      facultyName={user.name || "Faculty Member"}
       designation={facultyProfile?.designation || "Faculty Supervisor"}
       department={facultyProfile?.department || "Department of Biotechnology & Genetic Engineering"}
       stats={{
-        studentsCount: supervisedStudents.length,
+        studentsCount: totalStudentsCount,
         pendingStudentsCount,
-        pendingLogsCount: pendingLogs.length,
-        bookingsCount: recentBookings.length,
+        pendingLogsCount: totalPendingLogsCount,
+        bookingsCount: activeBookingsCount,
       }}
       pendingLogs={pendingLogs as unknown as DashboardProps["pendingLogs"]}
       recentBookings={recentBookings as unknown as DashboardProps["recentBookings"]}

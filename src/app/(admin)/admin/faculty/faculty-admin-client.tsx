@@ -353,13 +353,14 @@ export function FacultyAdminClient({ initialFaculty }: FacultyAdminClientProps) 
 
             <div className="space-y-1.5">
               <label className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
-                Initial Password *
+                Initial Password (Optional)
               </label>
               <Input
                 type="text"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                required
+                minLength={password.trim().length > 0 ? 8 : undefined}
+                placeholder="Leave blank to auto-generate a secure password"
                 className="bg-[var(--surface-raised)] border-[var(--border)] font-mono text-xs"
               />
             </div>

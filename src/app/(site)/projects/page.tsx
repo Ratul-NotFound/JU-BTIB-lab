@@ -42,12 +42,12 @@ export default async function ProjectsPage() {
       {/* Header */}
       <section className="space-y-2 sm:space-y-4 max-w-4xl">
         <h1 className="text-3xl sm:text-4xl lg:text-6xl font-black font-sans tracking-tight text-[var(--text-primary)] leading-[1.12] sm:leading-[1.08]">
-          Research Projects & Field Deployments
+          Research Projects &amp; Field Work
         </h1>
 
         <p className="text-xs sm:text-base lg:text-lg text-[var(--text-secondary)] leading-relaxed font-light">
-          From benchtop fermentation kinetic optimization to the 250-liter Liquid-Tree urban carbon capture
-          prototypes operating on the campus of Jahangirnagar University, explore our translational research efforts.
+          From lab-scale fermentation trials to our 250-liter Liquid-Tree unit cleaning campus air at
+          Jahangirnagar University, explore our ongoing and completed projects.
         </p>
       </section>
 

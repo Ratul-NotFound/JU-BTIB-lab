@@ -293,7 +293,7 @@ export function ActivitiesClient({ initialData }: { initialData: ActivityItem[] 
                     onClick={() => setCoverImage(p.url)}
                     className={`px-2.5 py-1 rounded-md text-[11px] font-medium border transition-colors ${
                       coverImage === p.url
-                        ? "border-[var(--brand-primary)] bg-[var(--brand-primary)] text-white"
+                        ? "border-[var(--brand-primary)] bg-[var(--brand-primary)] text-[var(--btn-primary-fg,#ffffff)]"
                         : "border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)] hover:border-[var(--brand-primary)]"
                     }`}
                   >

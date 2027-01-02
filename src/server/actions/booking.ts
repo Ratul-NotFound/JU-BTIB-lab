@@ -186,21 +186,6 @@ export async function autoBookEquipmentAction(input: BookEquipmentInput) {
         return { success: false, error: "Active student profile required to book equipment." };
       }
       studentProfileId = profile.id;
-
-      // Enforce active booking quota per scholar to prevent schedule DoS
-      const activeCount = await db.equipmentBooking.count({
-        where: {
-          studentProfileId: profile.id,
-          status: { in: [BookingStatus.CONFIRMED, BookingStatus.IN_PROGRESS] },
-          endTime: { gte: new Date() },
-        },
-      });
-      if (activeCount >= MAX_ACTIVE_STUDENT_BOOKINGS) {
-        return {
-          success: false,
-          error: `You already have ${MAX_ACTIVE_STUDENT_BOOKINGS} active upcoming bookings. Complete or cancel an existing reservation first.`,
-        };
-      }
     } else if (sessionUser.role === Role.FACULTY) {
       const fac = await db.facultyProfile.findUnique({
         where: { userId: sessionUser.id },
@@ -226,8 +211,24 @@ export async function autoBookEquipmentAction(input: BookEquipmentInput) {
         : `Waste: ${validated.wasteNotes.trim()}`;
     }
 
-    // Atomically lock instrument row, verify availability & eligibility, then insert
+    // Atomically lock student quota (if student) then instrument row, verify availability & eligibility, then insert
     const booking = await db.$transaction(async (tx) => {
+      if (studentProfileId) {
+        await tx.$queryRaw`SELECT id FROM "StudentProfile" WHERE id = ${studentProfileId} FOR UPDATE`;
+        const activeCount = await tx.equipmentBooking.count({
+          where: {
+            studentProfileId,
+            status: { in: [BookingStatus.CONFIRMED, BookingStatus.IN_PROGRESS] },
+            endTime: { gte: new Date() },
+          },
+        });
+        if (activeCount >= MAX_ACTIVE_STUDENT_BOOKINGS) {
+          throw new Error(
+            `You already have ${MAX_ACTIVE_STUDENT_BOOKINGS} active upcoming bookings. Complete or cancel an existing reservation first.`
+          );
+        }
+      }
+
       // Row-level serialization per instrument eliminates concurrent double-booking
       await tx.$queryRaw`SELECT id FROM "Equipment" WHERE id = ${validated.equipmentId} FOR UPDATE`;
 
@@ -721,14 +722,22 @@ export async function updateBookingAdminAction(input: {
     const updated = await db.$transaction(async (tx) => {
       const existing = await tx.equipmentBooking.findUnique({
         where: { id: validated.bookingId },
+        include: { experimentLog: { select: { id: true } } },
       });
       if (!existing) {
         throw new Error("Booking record not found.");
       }
 
-      // If reactivating a cancelled booking, lock equipment and ensure no overlap
+      if (validated.status === BookingStatus.CANCELLED && existing.experimentLog) {
+        throw new Error(
+          "Cannot cancel a booking that already has a recorded experiment log attached."
+        );
+      }
+
+      // If reactivating a cancelled or completed booking, lock equipment and ensure no overlap
       if (
-        existing.status === BookingStatus.CANCELLED &&
+        (existing.status === BookingStatus.CANCELLED ||
+          existing.status === BookingStatus.COMPLETED) &&
         (validated.status === BookingStatus.CONFIRMED ||
           validated.status === BookingStatus.IN_PROGRESS)
       ) {

@@ -128,28 +128,27 @@ export default async function ResearchPage() {
       {/* 1. Header with Academic Metrics */}
       <section className="space-y-3 sm:space-y-5 max-w-4xl">
         <h1 className="text-3xl sm:text-4xl lg:text-6xl font-black font-sans tracking-tight text-[var(--text-primary)] leading-[1.12] sm:leading-[1.08]">
-          Research Disciplines & Scientific Scope
+          Our Research Areas
         </h1>
 
         <p className="text-xs sm:text-base lg:text-lg text-[var(--text-secondary)] leading-relaxed font-light">
-          BTIB Lab organizes its scientific investigations across eight dedicated branches, spanning
-          computational genomics to pilot-scale photobioreactors and sustainable industrial bioproducts
-          at Jahangirnagar University.
+          BTIB Lab works across eight connected areas of biotechnology — from computer-based gene
+          analysis to pilot bioreactors and eco-friendly materials at Jahangirnagar University.
         </p>
 
         {/* Scope Indicators Strip */}
         <div className="pt-1 sm:pt-2 flex flex-wrap gap-2 sm:gap-3 text-[11px] sm:text-xs font-mono text-[var(--text-muted)]">
           <div className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded border border-[var(--border)] bg-[var(--surface)]">
             <Atom className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[var(--bio-teal)]" />
-            <span>8 Scientific Divisions</span>
+            <span>8 Research Divisions</span>
           </div>
           <div className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded border border-[var(--border)] bg-[var(--surface)]">
             <FlaskConical className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[var(--bio-teal)]" />
-            <span>Pilot Bioprocess Facility</span>
+            <span>Pilot Bioreactor Lab</span>
           </div>
           <div className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded border border-[var(--border)] bg-[var(--surface)]">
             <Dna className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[var(--bio-teal)]" />
-            <span>Translational Bioresources</span>
+            <span>Applied Bioresources</span>
           </div>
         </div>
       </section>
@@ -344,10 +343,10 @@ export default async function ResearchPage() {
       <section className="p-4 sm:p-8 lg:p-12 rounded-md border border-[var(--border)] bg-[var(--surface)] flex flex-col sm:flex-row sm:items-center justify-between gap-4 sm:gap-6 shadow-xs">
         <div className="space-y-1.5 max-w-2xl">
           <h2 className="text-2xl sm:text-3xl lg:text-5xl font-black font-sans tracking-tight text-[var(--text-primary)] leading-tight">
-            Join One of Our Research Divisions
+            Interested in Joining a Research Group?
           </h2>
           <p className="text-xs sm:text-base text-[var(--text-secondary)] leading-relaxed font-light">
-            We are continuously recruiting B.Sc. Hon. thesis scholars and M.Sc./Ph.D. candidates passionate about bioprocess engineering and environmental biotechnology.
+            We welcome B.Sc. thesis students and M.Sc. or Ph.D. candidates who want hands-on experience in bioprocess engineering and environmental biotechnology.
           </p>
         </div>
 

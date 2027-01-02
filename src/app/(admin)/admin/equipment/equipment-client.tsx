@@ -29,6 +29,7 @@ export interface EquipmentItem {
   name: string;
   category: string;
   description: string | null;
+  specifications?: unknown;
   imageUrl?: string | null;
   order: number;
   published: boolean;
@@ -60,15 +61,15 @@ export function EquipmentClient({ initialData }: { initialData: EquipmentItem[] 
   const [published, setPublished] = React.useState(true);
   const [submitting, setSubmitting] = React.useState(false);
 
-  const equipmentCount = data.filter((i) => !isChemicalItem(i.category)).length;
-  const chemicalCount = data.filter((i) => isChemicalItem(i.category)).length;
+  const equipmentCount = data.filter((i) => !isChemicalItem(i.category, i.specifications)).length;
+  const chemicalCount = data.filter((i) => isChemicalItem(i.category, i.specifications)).length;
 
   const filteredData = React.useMemo(() => {
     if (activeTab === "EQUIPMENT") {
-      return data.filter((i) => !isChemicalItem(i.category));
+      return data.filter((i) => !isChemicalItem(i.category, i.specifications));
     }
     if (activeTab === "CHEMICALS") {
-      return data.filter((i) => isChemicalItem(i.category));
+      return data.filter((i) => isChemicalItem(i.category, i.specifications));
     }
     return data;
   }, [data, activeTab]);
@@ -89,7 +90,7 @@ export function EquipmentClient({ initialData }: { initialData: EquipmentItem[] 
   };
 
   const handleOpenEdit = (item: EquipmentItem) => {
-    const isChem = isChemicalItem(item.category);
+    const isChem = isChemicalItem(item.category, item.specifications);
     const chosenType = isChem ? "CHEMICALS" : "EQUIPMENT";
     setEditingItem(item);
     setItemType(chosenType);
@@ -121,11 +122,28 @@ export function EquipmentClient({ initialData }: { initialData: EquipmentItem[] 
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (isCustomCategory && !customCategory.trim()) {
+      toast("Please enter a custom category name", "error");
+      return;
+    }
+
     setSubmitting(true);
 
-    const finalCategory = isCustomCategory && customCategory.trim() 
-      ? customCategory.trim() 
-      : category;
+    const finalCategory = isCustomCategory ? customCategory.trim() : category;
+    const baseSpecs: Record<string, string> = {};
+    if (
+      editingItem?.specifications &&
+      typeof editingItem.specifications === "object" &&
+      !Array.isArray(editingItem.specifications)
+    ) {
+      for (const [k, v] of Object.entries(
+        editingItem.specifications as Record<string, unknown>
+      )) {
+        if (typeof v === "string") baseSpecs[k] = v;
+      }
+    }
+    baseSpecs._itemType = itemType === "CHEMICALS" ? "CHEMICAL" : "EQUIPMENT";
 
     try {
       if (editingItem) {
@@ -133,6 +151,7 @@ export function EquipmentClient({ initialData }: { initialData: EquipmentItem[] 
           name,
           category: finalCategory,
           description: description || null,
+          specifications: baseSpecs,
           imageUrl: imageUrl || null,
           order,
           published,
@@ -143,6 +162,7 @@ export function EquipmentClient({ initialData }: { initialData: EquipmentItem[] 
           name,
           category: finalCategory,
           description: description || null,
+          specifications: baseSpecs,
           imageUrl: imageUrl || null,
           order,
           published,
@@ -183,7 +203,7 @@ export function EquipmentClient({ initialData }: { initialData: EquipmentItem[] 
       key: "name",
       header: "Item Name & Preview",
       render: (item) => {
-        const isChem = isChemicalItem(item.category);
+        const isChem = isChemicalItem(item.category, item.specifications);
         return (
           <div className="flex items-center gap-3">
             {item.imageUrl ? (
@@ -214,7 +234,7 @@ export function EquipmentClient({ initialData }: { initialData: EquipmentItem[] 
       key: "type",
       header: "Section",
       render: (item) => {
-        const isChem = isChemicalItem(item.category);
+        const isChem = isChemicalItem(item.category, item.specifications);
         return isChem ? (
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
             <FlaskConical className="w-3 h-3" />
@@ -299,11 +319,11 @@ export function EquipmentClient({ initialData }: { initialData: EquipmentItem[] 
             onClick={() => setActiveTab("ALL")}
             className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${
               activeTab === "ALL"
-                ? "bg-[var(--brand-primary)] text-white shadow-xs"
+                ? "bg-[var(--brand-primary)] text-[var(--btn-primary-fg,#ffffff)] shadow-xs"
                 : "bg-[var(--surface-raised)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
             }`}
           >
-            All Items ({initialData.length})
+            All Items ({data.length})
           </button>
           <button
             type="button"

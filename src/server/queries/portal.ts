@@ -67,6 +67,29 @@ export interface PortalData {
     status: AccountStatus;
     supervisedStudents: Array<{ id: string }>;
   } | null;
+  userBookings: Array<{
+    id: string;
+    startTime: Date;
+    endTime: Date;
+    purpose: string;
+    samples: string | null;
+    status: string;
+    equipment: {
+      id: string;
+      name: string;
+      category: string;
+      imageUrl: string | null;
+    };
+    experimentLog?: {
+      id: string;
+      title: string;
+      actualHoursUsed: number;
+      protocolSummary: string;
+      observations: string | null;
+      verifiedBy: string | null;
+      verifiedAt: Date | null;
+    } | null;
+  }>;
   stats: {
     totalHours: number;
     upcomingBookingsCount: number;
@@ -176,12 +199,14 @@ export const getPortalData = cache(
           (
             SELECT COALESCE(SUM(el."actualHoursUsed"), 0)
             FROM "ExperimentLog" el
-            WHERE el."studentProfileId" = sp.id
+            WHERE (sp.id IS NOT NULL AND el."studentProfileId" = sp.id)
+               OR el."loggedByUserId" = u.id
           ) AS total_hours,
           (
             SELECT COUNT(*)::int
             FROM "ExperimentLog" el
-            WHERE el."studentProfileId" = sp.id
+            WHERE (sp.id IS NOT NULL AND el."studentProfileId" = sp.id)
+               OR el."loggedByUserId" = u.id
           ) AS total_logs_count,
           (
             SELECT COALESCE(
@@ -215,7 +240,8 @@ export const getPortalData = cache(
             )
             FROM (
               SELECT * FROM "EquipmentBooking"
-              WHERE "studentProfileId" = sp.id
+              WHERE (sp.id IS NOT NULL AND "studentProfileId" = sp.id)
+                 OR "bookedByUserId" = u.id
               ORDER BY "startTime" DESC
               LIMIT 30
             ) b
@@ -343,6 +369,7 @@ export const getPortalData = cache(
         },
         studentProfile,
         facultyProfile,
+        userBookings: bookings,
         stats: {
           totalHours,
           upcomingBookingsCount,

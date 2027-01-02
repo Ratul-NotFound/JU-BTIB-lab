@@ -246,9 +246,10 @@ export function PublicationsClient({ initialData }: { initialData: PublicationIt
     },
     {
       key: "status",
-      header: "Review Flag",
+      header: "Visibility & Review",
       render: (item) => (
         <div className="flex items-center gap-1.5 flex-wrap">
+          {!item.published && <Badge variant="outline">Draft</Badge>}
           {item.needsReview ? (
             <Badge variant="warning">Needs Review</Badge>
           ) : (
@@ -339,7 +340,7 @@ export function PublicationsClient({ initialData }: { initialData: PublicationIt
                 type="button"
                 onClick={handleAutoFetchDoi}
                 disabled={fetchingDoi}
-                className="shrink-0 text-xs gap-1.5 bg-[var(--brand-primary)] text-white hover:bg-[var(--brand-primary-hover)]"
+                className="shrink-0 text-xs gap-1.5 bg-[var(--brand-primary)] text-[var(--btn-primary-fg,#ffffff)] hover:bg-[var(--brand-primary-hover)]"
               >
                 {fetchingDoi ? (
                   <>
@@ -465,7 +466,20 @@ export function PublicationsClient({ initialData }: { initialData: PublicationIt
             />
           </div>
 
-          <div className="flex items-center gap-6 pt-1">
+          <div className="flex flex-wrap items-center gap-6 pt-1">
+            <div className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                id="pub-published"
+                checked={published}
+                onChange={(e) => setPublished(e.target.checked)}
+                className="rounded border-[var(--border)] text-[var(--bio-teal)]"
+              />
+              <label htmlFor="pub-published" className="text-xs font-mono text-[var(--text-secondary)]">
+                Published (visible on public site)
+              </label>
+            </div>
+
             <div className="flex items-center gap-2">
               <input
                 type="checkbox"

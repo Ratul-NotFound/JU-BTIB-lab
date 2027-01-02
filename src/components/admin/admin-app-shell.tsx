@@ -29,7 +29,7 @@ export function AdminAppShell({ children }: AdminAppShellProps) {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--background)] flex flex-col">
+    <div className="admin-theme min-h-screen bg-[var(--background)] flex flex-col">
       <React.Suspense fallback={null}>
         <AdminTopProgress />
       </React.Suspense>
@@ -69,10 +69,12 @@ export function AdminAppShell({ children }: AdminAppShellProps) {
                 className="w-full h-full object-contain theme-invert-dark transition-transform group-hover:scale-105"
               />
             </div>
-            <span className="font-bold text-sm tracking-tight text-[var(--text-primary)] group-hover:text-[var(--bio-teal)] transition-colors">
+            <span className="font-bold text-sm tracking-tight text-[var(--text-primary)] group-hover:opacity-80 transition-opacity">
               BTIB Console
             </span>
-            <span className="specimen-tag text-[10px] py-0 px-1.5 font-bold">ADMIN</span>
+            <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold tracking-wider uppercase bg-[var(--admin-ink)] text-[var(--admin-ink-fg)]">
+              ADMIN
+            </span>
           </Link>
         </div>
 
@@ -104,16 +106,16 @@ export function AdminAppShell({ children }: AdminAppShellProps) {
             />
 
             {/* Drawer Container */}
-            <div className="relative w-72 max-w-[85vw] bg-[var(--surface)] h-full shadow-2xl z-10 flex flex-col animate-in slide-in-from-left duration-200">
-              <div className="p-3.5 border-b border-[var(--border)] flex items-center justify-between">
-                <span className="font-bold text-xs uppercase tracking-wider text-[var(--text-muted)]">
+            <div className="relative w-72 max-w-[85vw] bg-[var(--admin-sidebar-bg)] border-r border-[var(--admin-sidebar-border)] text-white h-full shadow-2xl z-10 flex flex-col animate-in slide-in-from-left duration-200">
+              <div className="p-3.5 border-b border-[var(--admin-sidebar-border)] flex items-center justify-between">
+                <span className="font-bold text-xs uppercase tracking-wider text-zinc-400">
                   Console Navigation
                 </span>
                 <button
                   type="button"
                   aria-label="Close navigation menu"
                   onClick={() => setMobileOpen(false)}
-                  className="p-1 rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-raised)]"
+                  className="p-1 rounded-md text-zinc-400 hover:text-white hover:bg-zinc-900"
                 >
                   <X className="w-4 h-4" />
                 </button>

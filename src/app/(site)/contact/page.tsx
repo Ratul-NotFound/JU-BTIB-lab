@@ -23,37 +23,37 @@ const CONTACT_FAQS = [
   {
     question: "What is BTIB Lab at Jahangirnagar University (JU BGE)?",
     answer:
-      "The Bioresources Technology and Industrial Biotechnology Laboratory (BTIB Lab) is a translational research laboratory within the Department of Biotechnology & Genetic Engineering (BGE) at Jahangirnagar University (JU), Savar, Dhaka-1342, established in 2012 and led by Prof. Mohammad Shahedur Rahman.",
+      "The Bioresources Technology and Industrial Biotechnology Laboratory (BTIB Lab) is a research lab in the Department of Biotechnology & Genetic Engineering (BGE) at Jahangirnagar University (JU), Savar, Dhaka-1342. Founded in 2012, it is led by Prof. Mohammad Shahedur Rahman.",
   },
   {
     question: "Where is BTIB Lab located inside Jahangirnagar University, Savar?",
     answer:
-      "BTIB Lab is located in the Department of Biotechnology & Genetic Engineering under the Faculty of Biological Sciences at Jahangirnagar University, Savar, Dhaka-1342, Bangladesh. The campus 250L Liquid-Tree photobioreactor is also deployed at JU.",
+      "BTIB Lab is inside the Department of Biotechnology & Genetic Engineering under the Faculty of Biological Sciences at Jahangirnagar University, Savar, Dhaka-1342, Bangladesh. Our 250L Liquid-Tree unit is also set up on the JU campus.",
   },
   {
     question: "What is the 250L Liquid-Tree photobioreactor at JU?",
     answer:
-      "Deployed by BTIB Lab at Jahangirnagar University, the 250L Liquid-Tree is Bangladesh's first operational urban microalgae (Chlorella vulgaris) photobioreactor engineered for continuous atmospheric CO2 capture and clean oxygen generation.",
+      "Built by BTIB Lab at Jahangirnagar University, the 250L Liquid-Tree is Bangladesh's first outdoor microalgae (Chlorella vulgaris) column that absorbs carbon dioxide from the air and releases fresh oxygen.",
   },
   {
     question: "How can B.Sc., M.Sc., M.Phil., or Ph.D. students join BTIB Lab at JU BGE?",
     answer:
-      "Prospective thesis students and researchers enrolled in or applying to the Department of Biotechnology & Genetic Engineering (JU BGE) can reach out via the contact form on this page or email rahmanms@bgeju.edu.bd with their CV and research interests.",
+      "Students in or applying to the Department of Biotechnology & Genetic Engineering (JU BGE) can contact us using the form on this page or email rahmanms@bgeju.edu.bd with their CV and research interests.",
   },
   {
-    question: "What analytical instruments and fermentation facilities are available at BTIB Lab, JU?",
+    question: "What equipment and facilities are available at BTIB Lab, JU?",
     answer:
-      "The laboratory houses automated stirred-tank bioreactors, photobioreactor columns, HPLC analytical systems, a -80°C microbial culture repository, and biomaterials testing equipment.",
+      "The lab has automated stirred-tank bioreactors, photobioreactor columns, HPLC analytical systems, a -80°C microbial culture freezer bank, and equipment for testing bioplastics and biomaterials.",
   },
   {
     question: "What research labs exist at JU BGE (Jahangirnagar University) and how does BTIB Lab collaborate?",
     answer:
-      "BTIB Lab is a flagship bioresource and industrial biotechnology research laboratory within the Department of Biotechnology & Genetic Engineering (JU BGE), collaborating across JU labs on microbial bioprospecting, genetic engineering, molecular diagnostics, and sustainable bioprocesses.",
+      "BTIB Lab is a core bioresource and industrial biotechnology lab in the Department of Biotechnology & Genetic Engineering (JU BGE), working closely with other JU labs on local microbe discovery, genetic engineering, molecular testing, and cleaner bioprocesses.",
   },
   {
     question: "Does BTIB Lab support genetic engineering and bioresource research at JU?",
     answer:
-      "Yes. Researchers at BTIB Lab (JU BGE) conduct indigenous bioresource screening, microbial genetics, enzyme engineering, computational biology, and industrial fermentation research for academic and industrial partners across Bangladesh.",
+      "Yes. Researchers at BTIB Lab (JU BGE) work on local bioresource screening, microbial genetics, enzyme engineering, bioinformatics, and industrial fermentation with academic and industry partners across Bangladesh.",
   },
 ];
 
@@ -72,12 +72,12 @@ export default async function ContactPage() {
       {/* Header */}
       <section className="space-y-2 sm:space-y-4 max-w-4xl">
         <h1 className="text-3xl sm:text-4xl lg:text-6xl font-black font-sans tracking-tight text-[var(--text-primary)] leading-[1.12] sm:leading-[1.08]">
-          Contact the Laboratory
+          Contact Us
         </h1>
 
         <p className="text-xs sm:text-base lg:text-lg text-[var(--text-secondary)] leading-relaxed font-light">
-          For academic thesis inquiries, postdoctoral fellowships, industrial biotechnology partnerships,
-          or analytical sample characterization requests, please contact our research desk.
+          Reach out to us for B.Sc./M.Sc./Ph.D. thesis opportunities, research collaborations,
+          industry partnerships, or sample testing inquiries.
         </p>
       </section>
 
@@ -87,10 +87,10 @@ export default async function ContactPage() {
         <div className="lg:col-span-7 p-4 sm:p-8 lg:p-10 rounded-md border border-[var(--border)] bg-[var(--surface)] shadow-xs space-y-4 sm:space-y-6">
           <div className="space-y-1 sm:space-y-1.5">
             <h2 className="text-2xl sm:text-3xl font-black font-sans tracking-tight text-[var(--text-primary)]">
-              Send an Academic Inquiry
+              Send Us a Message
             </h2>
             <p className="text-xs sm:text-sm text-[var(--text-secondary)] font-light">
-              Direct communication with faculty investigators and lab coordination staff.
+              Your message goes directly to our faculty investigators and lab team.
             </p>
           </div>
 

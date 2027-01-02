@@ -115,6 +115,12 @@ export function LandingEditorClient({
   const [pendingPage, setPendingPage] = React.useState<EditorPageId | null>(null);
 
   React.useEffect(() => {
+    if (initialPage && !isDirty) {
+      setActivePage(normalizePage(initialPage));
+    }
+  }, [initialPage, isDirty]);
+
+  React.useEffect(() => {
     if (!isDirty) return;
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
       e.preventDefault();
@@ -213,7 +219,7 @@ export function LandingEditorClient({
                   <div
                     className={`w-9 h-9 rounded-md flex items-center justify-center shrink-0 ${
                       active
-                        ? "bg-[var(--brand-primary)] text-white"
+                        ? "bg-[var(--brand-primary)] text-[var(--btn-primary-fg,#ffffff)]"
                         : "bg-[var(--surface-raised)] text-[var(--text-muted)]"
                     }`}
                   >

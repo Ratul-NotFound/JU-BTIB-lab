@@ -26,7 +26,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 
     const variantStyles = {
       default:
-        "bg-[var(--bio-teal)] text-white hover:bg-[var(--bio-teal-hover)] shadow-xs",
+        "bg-[var(--bio-teal)] text-[var(--btn-primary-fg,#ffffff)] hover:bg-[var(--bio-teal-hover)] shadow-xs",
       secondary:
         "bg-[var(--surface-raised)] text-[var(--text-primary)] hover:bg-[var(--surface-muted)] border border-[var(--border)]",
       outline:

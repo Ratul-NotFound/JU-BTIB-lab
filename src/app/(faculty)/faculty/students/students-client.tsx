@@ -76,7 +76,8 @@ export function FacultyStudentsClient({ students: initialStudents }: FacultyStud
   };
 
   const handleReject = async (studentId: string) => {
-    const reason = window.prompt("Reason for rejecting or requiring registration correction:");
+    const rawReason = window.prompt("Reason for rejecting or requiring registration correction:");
+    const reason = rawReason?.trim();
     if (!reason) return;
 
     setProcessingId(studentId);
@@ -224,7 +225,7 @@ export function FacultyStudentsClient({ students: initialStudents }: FacultyStud
                     </div>
                   </div>
 
-                  {isPending && (
+                  {(isPending || isRejected) && (
                     <div className="flex items-center gap-1.5 shrink-0">
                       <Button
                         size="sm"
@@ -233,17 +234,19 @@ export function FacultyStudentsClient({ students: initialStudents }: FacultyStud
                         className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs px-3 h-8 rounded-md"
                       >
                         <UserCheck className="w-3.5 h-3.5 mr-1" />
-                        <span>Approve</span>
+                        <span>{isRejected ? "Re-approve" : "Approve"}</span>
                       </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleReject(s.id)}
-                        disabled={processingId === s.id}
-                        className="text-xs px-2.5 h-8 rounded-md text-red-600 border-red-500/20 hover:bg-red-500/10"
-                      >
-                        <UserX className="w-3.5 h-3.5" />
-                      </Button>
+                      {isPending && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleReject(s.id)}
+                          disabled={processingId === s.id}
+                          className="text-xs px-2.5 h-8 rounded-md text-red-600 border-red-500/20 hover:bg-red-500/10"
+                        >
+                          <UserX className="w-3.5 h-3.5" />
+                        </Button>
+                      )}
                     </div>
                   )}
                 </div>

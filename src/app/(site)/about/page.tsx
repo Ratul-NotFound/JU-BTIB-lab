@@ -127,12 +127,12 @@ export default async function AboutPage() {
               </div>
 
               <h1 className="text-3xl sm:text-4xl lg:text-6xl font-black font-sans tracking-tight text-[var(--text-primary)] leading-[1.12] sm:leading-[1.08]">
-                Bridging Indigenous Bioresources & Scalable Biotechnology
+                Turning Local Bioresources into Useful Biotechnology
               </h1>
 
               <p className="text-xs sm:text-base lg:text-lg text-[var(--text-secondary)] leading-relaxed font-light">
                 {getBlockText(blockMap.get("about.history")?.content) ||
-                  "Established in 2012 by Professor Mohammad Shahedur Rahman within the Department of Biotechnology and Genetic Engineering at Jahangirnagar University, BTIB Lab operates as a multidisciplinary research hub dedicated to bioprospecting indigenous microorganisms, optimizing fermentation kinetics, and engineering sustainable bioprocesses."}
+                  "Founded in 2012 by Professor Mohammad Shahedur Rahman in the Department of Biotechnology & Genetic Engineering at Jahangirnagar University, BTIB Lab studies local microbes, improves fermentation processes, and develops practical bioproducts."}
               </p>
 
               <div className="pt-1 sm:pt-2 flex flex-wrap items-center gap-2 sm:gap-3 text-[11px] sm:text-xs font-mono text-[var(--text-muted)]">
@@ -199,13 +199,13 @@ export default async function AboutPage() {
               <AboutSectionReveal>
                 <div className="p-4 sm:p-8 rounded-md border border-[var(--border)] bg-[var(--surface)] space-y-3 sm:space-y-5 shadow-xs">
                   <h3 className="text-base sm:text-2xl font-bold text-[var(--text-primary)] leading-snug">
-                    Transforming Local Biodiversity into Sustainable Bio-Solutions
+                    From Local Biodiversity to Practical Solutions
                   </h3>
                   <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed font-light">
-                    When Professor Mohammad Shahedur Rahman founded BTIB Lab in 2012, academic research in Bangladesh predominantly centered on basic organism isolation without industrial translation. BTIB was conceived to bridge this vital gap: connecting molecular biology with bioreactor scale-up engineering.
+                    When Professor Mohammad Shahedur Rahman started BTIB Lab in 2012, most university labs stopped after isolating microbes in a Petri dish. BTIB Lab was built to take the next step: connecting lab discovery with real-world bioreactor production.
                   </p>
                   <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed font-light">
-                    Over the past 14 years, the laboratory has systematically isolated and cryopreserved over 120 indigenous microbial strains, trained more than 50 research scholars, and produced patentable bioprocess breakthroughs in enzyme immobilization and photosynthetic microalgal carbon capture.
+                    Over the past 14 years, our team has collected and preserved over 120 local microbial strains, mentored more than 50 students and researchers, and developed practical breakthroughs in reusable enzymes and microalgae air purification.
                   </p>
                   <div className="pt-3 sm:pt-4 border-t border-[var(--border)] flex items-center gap-2.5 sm:gap-3">
                     <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-md border border-[var(--border)] bg-[var(--surface-raised)] flex items-center justify-center font-serif font-bold text-xs sm:text-sm text-[var(--brand-primary)] shrink-0">
@@ -243,11 +243,11 @@ export default async function AboutPage() {
           <AboutStrategicPillars
             missionText={
               getBlockText(blockMap.get("about.mission")?.content) ||
-              "To systematically harness indigenous biological diversity, engineer novel microbial biocatalysts, and develop cost-effective, sustainable bioprocess technologies that translate into scalable environmental and industrial solutions for Bangladesh and the global scientific community."
+              "To study Bangladesh's natural biodiversity, discover useful microbial enzymes, and build affordable, eco-friendly bioprocesses that solve real problems in industry and the environment."
             }
             visionText={
               getBlockText(blockMap.get("about.vision")?.content) ||
-              "To establish Jahangirnagar University as a premier regional hub for bioresource valorization and bioprocess innovation, bridging the gap between fundamental molecular discoveries and industrial biotechnology applications."
+              "To make Jahangirnagar University a leading center for bioresource research and practical biotechnology, connecting lab science directly with real-world use."
             }
           />
         </section>
@@ -323,11 +323,11 @@ export default async function AboutPage() {
               <div className="lg:col-span-8 space-y-4 sm:space-y-6">
                 <div>
                   <h4 className="text-[10px] sm:text-xs font-mono text-[var(--text-muted)] uppercase tracking-wider mb-1.5 sm:mb-2">
-                    Academic Biography & Research Trajectory
+                    Biography &amp; Research Focus
                   </h4>
                   <p className="text-xs sm:text-base text-[var(--text-secondary)] leading-relaxed font-light">
                     {pi.bio ||
-                      "Professor Mohammad Shahedur Rahman leads the Bioresources Technology and Industrial Biotechnology Laboratory. His research focuses on microbial biotechnology, fermentation kinetic engineering, enzyme immobilisation, and microalgae photobioreactors for carbon mitigation and environmental biotechnology."}
+                      "Professor Mohammad Shahedur Rahman leads the Bioresources Technology and Industrial Biotechnology Laboratory. His work focuses on microbial biotechnology, fermentation processes, reusable enzymes, and microalgae systems for cleaner air and a healthier environment."}
                   </p>
                 </div>
 
@@ -357,11 +357,11 @@ export default async function AboutPage() {
         <section className="p-4 sm:p-8 lg:p-12 rounded-md border border-[var(--border)] bg-[var(--surface)] flex flex-col sm:flex-row sm:items-center justify-between gap-4 sm:gap-6 shadow-xs">
           <div className="space-y-1.5 max-w-2xl">
             <h2 className="text-2xl sm:text-3xl lg:text-5xl font-black font-sans tracking-tight text-[var(--text-primary)] leading-tight">
-              Conduct Thesis Research or Establish Joint R&D Collaborations
+              Join Our Lab or Start a Research Collaboration
             </h2>
             <p className="text-xs sm:text-base text-[var(--text-secondary)] leading-relaxed font-light">
-              BTIB Lab welcomes undergraduate thesis candidates (B.Sc.), graduate scholars (M.Sc., M.Phil., Ph.D.),
-              and industrial partners seeking sustainable bioprocess optimization.
+              BTIB Lab welcomes B.Sc. thesis students, M.Sc., M.Phil., and Ph.D. researchers,
+              as well as industry partners looking to build cleaner bioprocesses together.
             </p>
           </div>
 

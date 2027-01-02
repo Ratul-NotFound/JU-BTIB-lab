@@ -76,6 +76,20 @@ export function BrandingMediaTab({
     baseline,
   ]);
 
+  const isDirtyRef = React.useRef(isDirty);
+  isDirtyRef.current = isDirty;
+
+  React.useEffect(() => {
+    if (isDirtyRef.current) return;
+    const next = buildBaseline();
+    setBaseline(next);
+    setLabLogoUrl(next.labLogoUrl);
+    setLabLogoWhiteUrl(next.labLogoWhiteUrl);
+    setUniversityLogoUrl(next.universityLogoUrl);
+    setUniversityLogoWhiteUrl(next.universityLogoWhiteUrl);
+    setHeritageCampusImage(next.heritageCampusImage);
+  }, [buildBaseline]);
+
   React.useEffect(() => {
     onDirtyChange?.(isDirty);
   }, [isDirty, onDirtyChange]);
@@ -101,13 +115,19 @@ export function BrandingMediaTab({
         heritageCampusImage: heritageCampusImage.trim() || null,
       });
 
-      setBaseline({
+      const nextBaseline: BrandingBaseline = {
         labLogoUrl: labLogoUrl.trim(),
         labLogoWhiteUrl: labLogoWhiteUrl.trim(),
         universityLogoUrl: universityLogoUrl.trim(),
         universityLogoWhiteUrl: universityLogoWhiteUrl.trim(),
         heritageCampusImage: heritageCampusImage.trim(),
-      });
+      };
+      setLabLogoUrl(nextBaseline.labLogoUrl);
+      setLabLogoWhiteUrl(nextBaseline.labLogoWhiteUrl);
+      setUniversityLogoUrl(nextBaseline.universityLogoUrl);
+      setUniversityLogoWhiteUrl(nextBaseline.universityLogoWhiteUrl);
+      setHeritageCampusImage(nextBaseline.heritageCampusImage);
+      setBaseline(nextBaseline);
       toast("Logos & campus photo saved", "success");
       router.refresh();
     } catch (err: unknown) {

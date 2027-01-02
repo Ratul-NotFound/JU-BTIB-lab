@@ -53,7 +53,13 @@ export const authConfig: NextAuthConfig = {
       }
 
       // 4. Redirect logged in users away from login pages to their respective dashboard
-      if (isOnLogin && isLoggedIn && accountStatus !== "SUSPENDED") {
+      // Skip redirect when explicitly sent here with ?expired=1 (revoked/suspended DB session) to avoid redirect loops
+      if (
+        isOnLogin &&
+        isLoggedIn &&
+        accountStatus !== "SUSPENDED" &&
+        !nextUrl.searchParams.has("expired")
+      ) {
         if (userRole === Role.SUPER_ADMIN || userRole === Role.EDITOR) {
           return Response.redirect(new URL("/admin", nextUrl));
         }

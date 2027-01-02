@@ -403,12 +403,23 @@ export function TeamClient({
     const profileLinks: Record<string, string> = {};
     if (scholarUrl.trim()) profileLinks.googleScholar = scholarUrl.trim();
     if (researchGateUrl.trim()) profileLinks.researchGate = researchGateUrl.trim();
-    // Preserve any existing custom keys (e.g. juProfile, bgeProfile, cv) when editing
+    // Preserve any existing custom keys (e.g. bgeProfile, cv) when editing,
+    // while excluding legacy aliases managed by form fields (scholar, researchgate, juProfile)
     const preservedLinks: Record<string, string> = {};
     if (editingItem?.profileLinks) {
       for (const [k, v] of Object.entries(editingItem.profileLinks)) {
         if (
-          !["googleScholar", "researchGate", "researchgate", "orcid", "linkedin", "github", "website"].includes(k) &&
+          ![
+            "googleScholar",
+            "scholar",
+            "researchGate",
+            "researchgate",
+            "juProfile",
+            "orcid",
+            "linkedin",
+            "github",
+            "website",
+          ].includes(k) &&
           typeof v === "string" &&
           v.trim()
         ) {
@@ -417,7 +428,12 @@ export function TeamClient({
       }
     }
     const mergedProfileLinks: Record<string, string> = { ...preservedLinks, ...profileLinks };
-    if (orcidUrl.trim()) mergedProfileLinks.orcid = orcidUrl.trim();
+    const rawOrcid = orcidUrl.trim();
+    if (rawOrcid) {
+      mergedProfileLinks.orcid = /^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$/i.test(rawOrcid)
+        ? `https://orcid.org/${rawOrcid}`
+        : rawOrcid;
+    }
     if (linkedinUrl.trim()) mergedProfileLinks.linkedin = linkedinUrl.trim();
     if (githubUrl.trim()) mergedProfileLinks.github = githubUrl.trim();
     if (websiteUrl.trim()) mergedProfileLinks.website = websiteUrl.trim();
@@ -465,7 +481,7 @@ export function TeamClient({
           leaveYear: leaveYear === "" ? null : Number(leaveYear),
           order,
           published,
-          profileLinks: Object.keys(profileLinks).length > 0 ? profileLinks : null,
+          profileLinks: Object.keys(mergedProfileLinks).length > 0 ? mergedProfileLinks : null,
           personalProjects: validPersonalProjects,
           personalPublications: validPersonalPublications,
           education: validEducation,
@@ -715,7 +731,7 @@ export function TeamClient({
               onClick={() => setActiveTab("identity")}
               className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors flex items-center gap-1.5 shrink-0 ${
                 activeTab === "identity"
-                  ? "bg-[var(--brand-primary)] text-white font-semibold"
+                  ? "bg-[var(--brand-primary)] text-[var(--btn-primary-fg,#ffffff)] font-semibold"
                   : "text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-raised)]"
               }`}
             >
@@ -728,7 +744,7 @@ export function TeamClient({
               onClick={() => setActiveTab("bio")}
               className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors flex items-center gap-1.5 shrink-0 ${
                 activeTab === "bio"
-                  ? "bg-[var(--brand-primary)] text-white font-semibold"
+                  ? "bg-[var(--brand-primary)] text-[var(--btn-primary-fg,#ffffff)] font-semibold"
                   : "text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-raised)]"
               }`}
             >
@@ -741,7 +757,7 @@ export function TeamClient({
               onClick={() => setActiveTab("links")}
               className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors flex items-center gap-1.5 shrink-0 ${
                 activeTab === "links"
-                  ? "bg-[var(--brand-primary)] text-white font-semibold"
+                  ? "bg-[var(--brand-primary)] text-[var(--btn-primary-fg,#ffffff)] font-semibold"
                   : "text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-raised)]"
               }`}
             >
@@ -754,7 +770,7 @@ export function TeamClient({
               onClick={() => setActiveTab("projects")}
               className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors flex items-center gap-1.5 shrink-0 ${
                 activeTab === "projects"
-                  ? "bg-[var(--brand-primary)] text-white font-semibold"
+                  ? "bg-[var(--brand-primary)] text-[var(--btn-primary-fg,#ffffff)] font-semibold"
                   : "text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-raised)]"
               }`}
             >
@@ -767,7 +783,7 @@ export function TeamClient({
               onClick={() => setActiveTab("publications")}
               className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors flex items-center gap-1.5 shrink-0 ${
                 activeTab === "publications"
-                  ? "bg-[var(--brand-primary)] text-white font-semibold"
+                  ? "bg-[var(--brand-primary)] text-[var(--btn-primary-fg,#ffffff)] font-semibold"
                   : "text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-raised)]"
               }`}
             >
@@ -780,7 +796,7 @@ export function TeamClient({
               onClick={() => setActiveTab("education")}
               className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors flex items-center gap-1.5 shrink-0 ${
                 activeTab === "education"
-                  ? "bg-[var(--brand-primary)] text-white font-semibold"
+                  ? "bg-[var(--brand-primary)] text-[var(--btn-primary-fg,#ffffff)] font-semibold"
                   : "text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-raised)]"
               }`}
             >
@@ -1329,7 +1345,7 @@ export function TeamClient({
                               <div
                                 className={`w-4 h-4 rounded-md border flex items-center justify-center transition-colors ${
                                   isSelected
-                                    ? "bg-[var(--brand-primary)] border-[var(--brand-primary)] text-white"
+                                    ? "bg-[var(--brand-primary)] border-[var(--brand-primary)] text-[var(--btn-primary-fg,#ffffff)]"
                                     : "border-[var(--border)] bg-[var(--surface)]"
                                 }`}
                               >

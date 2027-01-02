@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
+import { requireAuth } from "@/lib/auth-guard";
 import { Role, AccountStatus } from "@prisma/client";
 import { getPortalData } from "@/server/queries/portal";
 import { getActivePortalNoticesAction } from "@/server/actions/notices";
@@ -16,22 +16,20 @@ export const metadata: Metadata = {
 };
 
 export default async function StudentPortalPage() {
-  const session = await auth();
-
-  if (!session?.user) {
-    redirect("/login");
+  let verifiedUser;
+  try {
+    verifiedUser = await requireAuth();
+  } catch {
+    redirect("/login?expired=1");
   }
 
-  // Fetch portal data and active notices in parallel.
-  // Because getPortalData is wrapped in React cache(), it reuses the exact same
-  // in-memory promise initiated by PortalLayout with 0 duplicate DB round-trips.
   const [portalData, noticesRes] = await Promise.all([
-    getPortalData(session.user.id, session.user.email),
-    getActivePortalNoticesAction(session.user.role),
+    getPortalData(verifiedUser.id),
+    getActivePortalNoticesAction(verifiedUser.role),
   ]);
 
   if (!portalData) {
-    redirect("/login");
+    redirect("/login?expired=1");
   }
 
   // Redirect Faculty to their dedicated portal
@@ -44,18 +42,20 @@ export default async function StudentPortalPage() {
   const isRejected = profile?.status === AccountStatus.REJECTED;
   const isSuspended = profile?.status === AccountStatus.SUSPENDED;
   const totalHours = portalData.stats.totalHours;
+  const totalLogsCount = portalData.stats.totalLogsCount;
   const notices = noticesRes.success && noticesRes.data ? noticesRes.data : [];
 
   return (
     <ScholarDashboardClient
-      userName={session.user.name || portalData.user.name || "Scholar"}
-      userEmail={session.user.email || portalData.user.email || ""}
+      userName={verifiedUser.name || portalData.user.name || "Scholar"}
+      userEmail={verifiedUser.email || portalData.user.email || ""}
       profile={profile}
       isPending={isPending}
       isRejected={isRejected}
       isSuspended={isSuspended}
       totalHours={totalHours}
-      bookings={profile?.bookings || []}
+      totalLogsCount={totalLogsCount}
+      bookings={portalData.userBookings || profile?.bookings || []}
       notices={notices}
     />
   );

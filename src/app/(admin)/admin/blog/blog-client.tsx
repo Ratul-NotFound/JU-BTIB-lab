@@ -28,6 +28,16 @@ export interface BlogPostItem {
   readingTime: number;
 }
 
+function toLocalDateTimeInput(value: Date | string | null | undefined): string {
+  if (!value) return "";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
+    d.getHours()
+  )}:${pad(d.getMinutes())}`;
+}
+
 export function BlogClient({ initialData }: { initialData: BlogPostItem[] }) {
   const router = useRouter();
   const { toast } = useToast();
@@ -47,6 +57,7 @@ export function BlogClient({ initialData }: { initialData: BlogPostItem[] }) {
   const [coverImage, setCoverImage] = React.useState("");
   const [authorName, setAuthorName] = React.useState("BTIB Editorial");
   const [status, setStatus] = React.useState<PostStatus>(PostStatus.DRAFT);
+  const [publishedAt, setPublishedAt] = React.useState("");
   const [readingTime, setReadingTime] = React.useState(3);
   const [submitting, setSubmitting] = React.useState(false);
 
@@ -59,6 +70,7 @@ export function BlogClient({ initialData }: { initialData: BlogPostItem[] }) {
     setCoverImage("");
     setAuthorName("BTIB Editorial");
     setStatus(PostStatus.DRAFT);
+    setPublishedAt("");
     setReadingTime(3);
     setDialogOpen(true);
   };
@@ -72,13 +84,20 @@ export function BlogClient({ initialData }: { initialData: BlogPostItem[] }) {
     setCoverImage(item.coverImage || "");
     setAuthorName(item.authorName);
     setStatus(item.status);
+    setPublishedAt(toLocalDateTimeInput(item.publishedAt));
     setReadingTime(item.readingTime);
     setDialogOpen(true);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (status === PostStatus.SCHEDULED && !publishedAt) {
+      toast("Please choose a scheduled publication date and time.", "error");
+      return;
+    }
     setSubmitting(true);
+
+    const parsedPublishedAt = publishedAt ? new Date(publishedAt) : null;
 
     try {
       if (editingItem) {
@@ -90,6 +109,9 @@ export function BlogClient({ initialData }: { initialData: BlogPostItem[] }) {
           coverImage: coverImage || null,
           authorName,
           status,
+          publishedAt:
+            parsedPublishedAt ??
+            (status === PostStatus.PUBLISHED ? editingItem.publishedAt ?? new Date() : null),
           readingTime,
         });
         toast("Article updated", "success");
@@ -102,6 +124,7 @@ export function BlogClient({ initialData }: { initialData: BlogPostItem[] }) {
           coverImage: coverImage || null,
           authorName,
           status,
+          publishedAt: parsedPublishedAt,
           readingTime,
           tagIds: [],
         });
@@ -271,7 +294,7 @@ export function BlogClient({ initialData }: { initialData: BlogPostItem[] }) {
             onChange={(url) => setCoverImage(url)}
           />
 
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="space-y-1">
               <label className="text-xs font-mono text-[var(--text-secondary)]">STATUS</label>
               <select
@@ -283,6 +306,18 @@ export function BlogClient({ initialData }: { initialData: BlogPostItem[] }) {
                 <option value={PostStatus.PUBLISHED}>Published</option>
                 <option value={PostStatus.SCHEDULED}>Scheduled</option>
               </select>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-mono text-[var(--text-secondary)]">
+                {status === PostStatus.SCHEDULED ? "PUBLISH AT *" : "PUBLISHED AT"}
+              </label>
+              <Input
+                type="datetime-local"
+                required={status === PostStatus.SCHEDULED}
+                value={publishedAt}
+                onChange={(e) => setPublishedAt(e.target.value)}
+              />
             </div>
 
             <div className="space-y-1">
@@ -298,6 +333,7 @@ export function BlogClient({ initialData }: { initialData: BlogPostItem[] }) {
               <label className="text-xs font-mono text-[var(--text-secondary)]">READ TIME (MIN)</label>
               <Input
                 type="number"
+                min={1}
                 value={readingTime}
                 onChange={(e) => setReadingTime(Number(e.target.value))}
               />

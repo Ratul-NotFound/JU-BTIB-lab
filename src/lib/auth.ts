@@ -8,10 +8,16 @@ import bcrypt from "bcryptjs";
 const DUMMY_BCRYPT_HASH =
   "$2a$12$R9h/cIPz0gi.URNNX3kh2OPST9/PgBkqquzi.Ss7KIUgO2t0jWMUW";
 
-async function recordFailedAttempt(identifier: string, attempt: { failedCount: number; lockedUntil: Date | null } | null) {
+async function recordFailedAttempt(
+  identifier: string,
+  attempt: { failedCount: number; lockedUntil: Date | null; lastAttemptAt: Date } | null
+) {
   const now = new Date();
   const isExpiredLock = Boolean(attempt?.lockedUntil && attempt.lockedUntil <= now);
-  const currentCount = isExpiredLock ? 1 : (attempt?.failedCount || 0) + 1;
+  const isStaleWindow = Boolean(
+    attempt && now.getTime() - attempt.lastAttemptAt.getTime() > 15 * 60 * 1000
+  );
+  const currentCount = isExpiredLock || isStaleWindow ? 1 : (attempt?.failedCount || 0) + 1;
   const shouldLock = currentCount >= 5;
 
   await db.loginAttempt.upsert({
@@ -112,9 +118,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           );
         }
 
-        // Reset failed login attempts on successful login
+        // Reset failed login attempts on successful login (deleteMany avoids P2025 race)
         if (attempt) {
-          await db.loginAttempt.delete({
+          await db.loginAttempt.deleteMany({
             where: { identifier: email },
           });
         }

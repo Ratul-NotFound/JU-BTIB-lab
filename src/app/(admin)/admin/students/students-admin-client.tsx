@@ -2,7 +2,11 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { approveStudentAction, rejectStudentAction } from "@/server/actions/student";
+import {
+  approveStudentAction,
+  rejectStudentAction,
+  suspendStudentAction,
+} from "@/server/actions/student";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -71,9 +75,11 @@ export function StudentsAdminClient({ initialStudents }: StudentsAdminClientProp
       const res = await approveStudentAction(id);
       if (res.success) {
         setStudents((prev) =>
-          prev.map((s) => (s.id === id ? { ...s, status: "ACTIVE" } : s))
+          prev.map((s) =>
+            s.id === id ? { ...s, status: "ACTIVE", rejectionReason: null } : s
+          )
         );
-        setFeedback({ text: "Scholar registration approved successfully.", type: "success" });
+        setFeedback({ text: "Scholar account activated successfully.", type: "success" });
         router.refresh();
       } else {
         setFeedback({ text: res.error || "Approval failed.", type: "error" });
@@ -87,7 +93,8 @@ export function StudentsAdminClient({ initialStudents }: StudentsAdminClientProp
   };
 
   const handleReject = async (id: string) => {
-    const reason = window.prompt("Reason for rejection / required correction:");
+    const rawReason = window.prompt("Reason for rejection / required correction:");
+    const reason = rawReason?.trim();
     if (!reason) return;
 
     setProcessingId(id);
@@ -102,6 +109,34 @@ export function StudentsAdminClient({ initialStudents }: StudentsAdminClientProp
         router.refresh();
       } else {
         setFeedback({ text: res.error || "Rejection failed.", type: "error" });
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Error occurred.";
+      setFeedback({ text: msg, type: "error" });
+    } finally {
+      setProcessingId(null);
+    }
+  };
+
+  const handleSuspend = async (id: string) => {
+    const rawReason = window.prompt("Reason for suspending this scholar account:");
+    if (rawReason === null) return;
+    const reason = rawReason.trim() || "Account suspended by laboratory administration.";
+
+    setProcessingId(id);
+    setFeedback(null);
+    try {
+      const res = await suspendStudentAction(id, reason);
+      if (res.success) {
+        setStudents((prev) =>
+          prev.map((s) =>
+            s.id === id ? { ...s, status: "SUSPENDED", rejectionReason: reason } : s
+          )
+        );
+        setFeedback({ text: "Scholar account suspended and sessions revoked.", type: "success" });
+        router.refresh();
+      } else {
+        setFeedback({ text: res.error || "Suspension failed.", type: "error" });
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Error occurred.";
@@ -275,7 +310,7 @@ export function StudentsAdminClient({ initialStudents }: StudentsAdminClientProp
             <span>Status:</span>
           </span>
           <div className="flex items-center gap-1">
-            {(["ALL", "ACTIVE", "PENDING_APPROVAL", "REJECTED"] as const).map((filter) => (
+            {(["ALL", "ACTIVE", "PENDING_APPROVAL", "REJECTED", "SUSPENDED"] as const).map((filter) => (
               <button
                 key={filter}
                 onClick={() => setStatusFilter(filter)}
@@ -291,6 +326,8 @@ export function StudentsAdminClient({ initialStudents }: StudentsAdminClientProp
                   ? "Pending"
                   : filter === "ACTIVE"
                   ? "Active"
+                  : filter === "SUSPENDED"
+                  ? "Suspended"
                   : "Rejected"}
               </button>
             ))}
@@ -401,8 +438,25 @@ export function StudentsAdminClient({ initialStudents }: StudentsAdminClientProp
                                 Reject
                               </Button>
                             </div>
+                          ) : isRejected || isSuspended ? (
+                            <Button
+                              size="sm"
+                              onClick={() => handleApprove(s.id)}
+                              disabled={processingId === s.id}
+                              className="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] h-7 px-2.5 rounded-md"
+                            >
+                              {isSuspended ? "Reactivate" : "Re-approve"}
+                            </Button>
                           ) : (
-                            <span className="text-xs text-[var(--text-muted)]">—</span>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => handleSuspend(s.id)}
+                              disabled={processingId === s.id}
+                              className="text-[11px] h-7 px-2 rounded-md text-red-600 border-red-500/20 hover:bg-red-500/10"
+                            >
+                              Suspend
+                            </Button>
                           )}
                         </td>
                       </tr>

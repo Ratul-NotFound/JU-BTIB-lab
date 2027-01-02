@@ -42,11 +42,19 @@ interface PendingLog {
   dateConducted: string | Date;
   protocolSummary: string;
   equipment: { name: string };
-  studentProfile: {
+  studentProfile?: {
     studentId: string;
     program: string;
     user: { name: string | null; email: string };
-  };
+  } | null;
+  loggedByFaculty?: {
+    user: { name: string | null; email: string };
+  } | null;
+  loggedByUser?: {
+    name: string | null;
+    email: string;
+    role: string;
+  } | null;
 }
 
 interface RecentBooking {
@@ -59,6 +67,12 @@ interface RecentBooking {
   studentProfile: {
     studentId: string;
     user: { name: string | null };
+  } | null;
+  facultyProfile?: {
+    user: { name: string | null };
+  } | null;
+  bookedByUser?: {
+    name: string | null;
   } | null;
 }
 
@@ -316,7 +330,11 @@ export function FacultyDashboardClient({
                   <div className="space-y-1.5 max-w-3xl">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold text-xs text-[var(--text-primary)]">
-                        {log.studentProfile.user.name} ({log.studentProfile.studentId})
+                        {log.studentProfile
+                          ? `${log.studentProfile.user.name || "Scholar"} (${log.studentProfile.studentId})`
+                          : log.loggedByFaculty?.user?.name ||
+                            log.loggedByUser?.name ||
+                            "Lab Researcher"}
                       </span>
                       <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-[var(--surface-raised)] border border-[var(--border)] text-[var(--text-secondary)]">
                         {log.equipment.name}

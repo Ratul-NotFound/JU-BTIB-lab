@@ -40,12 +40,11 @@ export default async function BlogPage() {
       {/* Header */}
       <section className="space-y-2 sm:space-y-4 max-w-4xl">
         <h1 className="text-3xl sm:text-4xl lg:text-6xl font-black font-sans tracking-tight text-[var(--text-primary)] leading-[1.12] sm:leading-[1.08]">
-          Scientific Articles & Research Insights
+          Lab Blog &amp; Research Notes
         </h1>
 
         <p className="text-xs sm:text-base lg:text-lg text-[var(--text-secondary)] leading-relaxed font-light">
-          In-depth scientific articles, translational biotechnology reviews, and project milestones authored by
-          researchers and students at Jahangirnagar University.
+          Stories, experiment updates, and notes written by our researchers and students at Jahangirnagar University.
         </p>
       </section>
 

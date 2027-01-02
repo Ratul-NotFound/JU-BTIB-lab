@@ -53,7 +53,7 @@ export function AdminTopProgress() {
 
   return (
     <div className="fixed top-0 left-0 right-0 h-[2.5px] z-50 overflow-hidden bg-transparent pointer-events-none">
-      <div className="h-full bg-gradient-to-r from-[var(--bio-teal)] via-[var(--bio-cyan)] to-[var(--bio-teal)] animate-admin-progress shadow-[0_0_8px_var(--bio-teal)]" />
+      <div className="h-full bg-gradient-to-r from-[var(--admin-ink)] via-zinc-500 to-[var(--admin-ink)] animate-admin-progress" />
     </div>
   );
 }

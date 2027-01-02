@@ -100,7 +100,7 @@ export const getLandingPillarsSection = cache(
       const block = await getContentBlockByKey("landing.pillars");
       if (block && typeof block.content === "object" && block.content !== null) {
         const content = block.content as Partial<LandingPillarsSectionData>;
-        if (Array.isArray(content.items) && content.items.length > 0) {
+        if (Array.isArray(content.items)) {
           return {
             sectionTitle: content.sectionTitle || DEFAULT_LANDING_PILLARS.sectionTitle,
             sectionSubtitle: content.sectionSubtitle || DEFAULT_LANDING_PILLARS.sectionSubtitle,
@@ -139,10 +139,9 @@ export const getFacultyLeadershipSection = cache(
           philosophy: c.philosophy || DEFAULT_FACULTY_LEADERSHIP.philosophy,
           quote: c.quote || DEFAULT_FACULTY_LEADERSHIP.quote,
           quoteAuthor: c.quoteAuthor || DEFAULT_FACULTY_LEADERSHIP.quoteAuthor,
-          supervisoryFields:
-            Array.isArray(c.supervisoryFields) && c.supervisoryFields.length > 0
-              ? c.supervisoryFields
-              : DEFAULT_FACULTY_LEADERSHIP.supervisoryFields,
+          supervisoryFields: Array.isArray(c.supervisoryFields)
+            ? c.supervisoryFields
+            : DEFAULT_FACULTY_LEADERSHIP.supervisoryFields,
         };
       }
       return DEFAULT_FACULTY_LEADERSHIP;
@@ -159,7 +158,7 @@ export const getResearchCapabilitiesSection = cache(
       const block = await getContentBlockByKey("research.capabilities");
       if (block && typeof block.content === "object" && block.content !== null) {
         const c = block.content as Partial<ResearchCapabilitiesSectionData>;
-        if (Array.isArray(c.items) && c.items.length > 0) {
+        if (Array.isArray(c.items)) {
           return {
             sectionTitle: c.sectionTitle || DEFAULT_RESEARCH_CAPABILITIES.sectionTitle,
             sectionSubtitle: c.sectionSubtitle || DEFAULT_RESEARCH_CAPABILITIES.sectionSubtitle,
@@ -223,10 +222,9 @@ export const getHomepageSections = cache(
           gallerySubtitle: c.gallerySubtitle || DEFAULT_HOMEPAGE_SECTIONS.gallerySubtitle,
           galleryLinkText: c.galleryLinkText || DEFAULT_HOMEPAGE_SECTIONS.galleryLinkText,
           galleryLinkHref: c.galleryLinkHref || DEFAULT_HOMEPAGE_SECTIONS.galleryLinkHref,
-          galleryCards:
-            Array.isArray(c.galleryCards) && c.galleryCards.length > 0
-              ? [...c.galleryCards].sort((a, b) => (a.order || 0) - (b.order || 0))
-              : DEFAULT_HOMEPAGE_SECTIONS.galleryCards,
+          galleryCards: Array.isArray(c.galleryCards)
+            ? [...c.galleryCards].sort((a, b) => (a.order || 0) - (b.order || 0))
+            : DEFAULT_HOMEPAGE_SECTIONS.galleryCards,
         };
       }
       return DEFAULT_HOMEPAGE_SECTIONS;
@@ -243,7 +241,7 @@ export const getAboutMilestonesSection = cache(
       const block = await getContentBlockByKey("about.milestones");
       if (block && typeof block.content === "object" && block.content !== null) {
         const c = block.content as Partial<AboutMilestonesSectionData>;
-        if (Array.isArray(c.items) && c.items.length > 0) {
+        if (Array.isArray(c.items)) {
           return {
             sectionTitle: c.sectionTitle || DEFAULT_ABOUT_MILESTONES.sectionTitle,
             sectionSubtitle: c.sectionSubtitle || DEFAULT_ABOUT_MILESTONES.sectionSubtitle,
@@ -265,7 +263,7 @@ export const getAboutAchievementsSection = cache(
       const block = await getContentBlockByKey("about.achievements");
       if (block && typeof block.content === "object" && block.content !== null) {
         const c = block.content as Partial<AboutAchievementsSectionData>;
-        if (Array.isArray(c.items) && c.items.length > 0) {
+        if (Array.isArray(c.items)) {
           return {
             sectionTitle: c.sectionTitle || DEFAULT_ABOUT_ACHIEVEMENTS.sectionTitle,
             sectionSubtitle: c.sectionSubtitle || DEFAULT_ABOUT_ACHIEVEMENTS.sectionSubtitle,
@@ -287,7 +285,7 @@ export const getAboutFacilitiesSection = cache(
       const block = await getContentBlockByKey("about.facilities");
       if (block && typeof block.content === "object" && block.content !== null) {
         const c = block.content as Partial<AboutFacilitiesSectionData>;
-        if (Array.isArray(c.items) && c.items.length > 0) {
+        if (Array.isArray(c.items)) {
           return {
             sectionTitle: c.sectionTitle || DEFAULT_ABOUT_FACILITIES.sectionTitle,
             sectionSubtitle: c.sectionSubtitle || DEFAULT_ABOUT_FACILITIES.sectionSubtitle,

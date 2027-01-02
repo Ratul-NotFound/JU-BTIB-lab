@@ -33,8 +33,12 @@ export default async function StudentHistoryPage() {
     redirect("/login");
   }
 
-  // Redirect Faculty to their dedicated verification queue
-  if (portalData.user.role === Role.FACULTY) {
+  // Redirect Faculty & Admins without a student profile to the departmental activity tracer
+  if (
+    portalData.user.role === Role.FACULTY ||
+    ((portalData.user.role === Role.SUPER_ADMIN || portalData.user.role === Role.EDITOR) &&
+      !portalData.studentProfile)
+  ) {
     redirect("/faculty/activity");
   }
 

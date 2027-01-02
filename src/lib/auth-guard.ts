@@ -86,14 +86,34 @@ export async function requireRole(allowedRoles: Role[] = [Role.SUPER_ADMIN, Role
 export async function requireAdminPage(
   allowedRoles: Role[] = [Role.SUPER_ADMIN, Role.EDITOR]
 ) {
+  let verifiedUser: Awaited<ReturnType<typeof resolveVerifiedUser>>["dbUser"];
   try {
-    return await requireRole(allowedRoles);
+    const resolved = await resolveVerifiedUser();
+    verifiedUser = resolved.dbUser;
   } catch (err) {
     if (err instanceof AuthError && err.statusCode === 403) {
+      redirect("/login?expired=1");
+    }
+    redirect("/admin/login?expired=1");
+  }
+
+  if (!allowedRoles.includes(verifiedUser.role)) {
+    if (verifiedUser.role === Role.EDITOR) {
       redirect("/admin");
     }
-    redirect("/admin/login");
+    if (verifiedUser.role === Role.FACULTY) {
+      redirect("/faculty");
+    }
+    redirect("/portal");
   }
+
+  return {
+    id: verifiedUser.id,
+    name: verifiedUser.name,
+    email: verifiedUser.email,
+    role: verifiedUser.role,
+    tokenVersion: verifiedUser.tokenVersion,
+  };
 }
 
 /**

@@ -20,13 +20,16 @@ export const CHEMICAL_DIVISIONS: string[] = [
 
 export function isChemicalItem(
   category: string,
-  specifications?: Record<string, unknown> | null
+  specifications?: unknown
 ): boolean {
-  if (specifications && specifications._itemType === "CHEMICAL") {
-    return true;
-  }
-  if (specifications && specifications._itemType === "EQUIPMENT") {
-    return false;
+  if (
+    specifications &&
+    typeof specifications === "object" &&
+    !Array.isArray(specifications)
+  ) {
+    const itemType = (specifications as Record<string, unknown>)._itemType;
+    if (itemType === "CHEMICAL") return true;
+    if (itemType === "EQUIPMENT") return false;
   }
 
   const lower = (category || "").toLowerCase();

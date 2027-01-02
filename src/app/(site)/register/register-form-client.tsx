@@ -40,7 +40,7 @@ export function RegisterFormClient({ facultyList }: { facultyList: FacultyOption
     supervisorId: facultyList[0]?.id || "",
     supervisorName: facultyList[0]
       ? `${facultyList[0].designation} ${facultyList[0].name}`
-      : "",
+      : "Prof. Dr. Md. Shahedur Rahman (Lab Head)",
     thesisTitle: "",
     phone: "",
     idCardPhotoUrl: "",
@@ -259,6 +259,7 @@ export function RegisterFormClient({ facultyList }: { facultyList: FacultyOption
               value={formData.supervisorId}
               onChange={handleSupervisorChange}
               disabled={loading}
+              required={facultyList.length > 0}
               className="w-full h-10 px-3 rounded-md border border-[var(--border)] bg-[var(--surface-raised)] text-xs text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)]"
             >
               {facultyList.length > 0 ? (

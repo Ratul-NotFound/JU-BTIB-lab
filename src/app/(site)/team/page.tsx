@@ -42,11 +42,11 @@ export default async function TeamPage() {
       {/* Header */}
       <section className="space-y-2 sm:space-y-4 max-w-4xl">
         <h1 className="text-3xl sm:text-4xl lg:text-6xl font-black font-sans tracking-tight text-[var(--text-primary)] leading-[1.12] sm:leading-[1.08]">
-          Research Team & Investigators
+          Our Research Team
         </h1>
 
         <p className="text-xs sm:text-base lg:text-lg text-[var(--text-secondary)] leading-relaxed font-light">
-          Faculty leadership, doctoral scholars, and thesis investigators advancing industrial biotechnology, microbial bioprocess kinetics, and bioresource engineering at Jahangirnagar University.
+          Meet the faculty members, Ph.D. researchers, and thesis students working on microbial biotechnology, fermentation, and sustainable bioproducts at Jahangirnagar University.
         </p>
       </section>
 
@@ -60,8 +60,8 @@ export default async function TeamPage() {
             Join Our Research Group
           </h2>
           <p className="text-xs sm:text-base text-[var(--text-secondary)] leading-relaxed font-light">
-            We are actively accepting inquiries for B.Sc. Hon. thesis placements, M.Sc. research fellowships,
-            and Ph.D. candidates passionate about bioprocess scale-up and bioresource valorization.
+            We welcome inquiries for B.Sc. thesis projects, M.Sc. fellowships,
+            and Ph.D. positions in bioprocess development and bioresource research.
           </p>
         </div>
 

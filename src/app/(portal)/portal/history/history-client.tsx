@@ -99,6 +99,12 @@ export function StudentHistoryClient({
     );
   });
 
+  const displayedTotalHours = React.useMemo(() => {
+    const computed =
+      Math.round(logs.reduce((sum, l) => sum + l.actualHoursUsed, 0) * 10) / 10;
+    return logs.length > 0 ? computed : totalHours;
+  }, [logs, totalHours]);
+
   const verifiedCount = logs.filter((l) => Boolean(l.verifiedAt)).length;
   const verifiedHours =
     Math.round(
@@ -208,7 +214,7 @@ export function StudentHistoryClient({
               Total Lab Runtime
             </div>
             <div className="text-2xl font-black font-sans text-[var(--text-primary)]">
-              {totalHours} <span className="text-sm font-normal text-[var(--text-secondary)]">hrs</span>
+              {displayedTotalHours} <span className="text-sm font-normal text-[var(--text-secondary)]">hrs</span>
             </div>
           </div>
         </div>
@@ -328,8 +334,8 @@ export function StudentHistoryClient({
                 </label>
                 <Input
                   type="number"
-                  step="0.5"
-                  min="0.1"
+                  step="0.05"
+                  min="0.05"
                   max="24"
                   value={actualHoursUsed}
                   onChange={(e) => setActualHoursUsed(e.target.value)}

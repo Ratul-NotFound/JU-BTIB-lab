@@ -64,7 +64,7 @@ export function TableHead({
   return (
     <th
       className={cn(
-        "h-10 px-4 text-left align-middle font-medium text-[var(--text-muted)]",
+        "h-10 px-4 text-left align-middle font-semibold text-[var(--text-secondary)]",
         className
       )}
       {...props}

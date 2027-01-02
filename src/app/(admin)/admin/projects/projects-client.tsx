@@ -354,7 +354,7 @@ export function ProjectsClient({
                     }}
                     className={`px-2 py-1 rounded text-xs border font-mono transition-colors ${
                       isSelected
-                        ? "bg-[var(--bio-teal)] text-white border-[var(--bio-teal)]"
+                        ? "bg-[var(--bio-teal)] text-[var(--btn-primary-fg,#ffffff)] border-[var(--bio-teal)]"
                         : "bg-[var(--surface)] text-[var(--text-secondary)] border-[var(--border)]"
                     }`}
                   >

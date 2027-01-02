@@ -24,6 +24,7 @@ export interface PublicEquipmentItem {
   name: string;
   category: string;
   description: string | null;
+  specifications?: unknown;
   imageUrl?: string | null;
   order: number;
 }
@@ -42,12 +43,12 @@ export function EquipmentDirectoryClient({
   const [selectedItem, setSelectedItem] = React.useState<PublicEquipmentItem | null>(null);
 
   const equipmentList = React.useMemo(
-    () => items.filter((item) => !isChemicalItem(item.category)),
+    () => items.filter((item) => !isChemicalItem(item.category, item.specifications)),
     [items]
   );
 
   const chemicalList = React.useMemo(
-    () => items.filter((item) => isChemicalItem(item.category)),
+    () => items.filter((item) => isChemicalItem(item.category, item.specifications)),
     [items]
   );
 
@@ -598,7 +599,7 @@ export function EquipmentDirectoryClient({
           onOpenChange={(open) => !open && setSelectedItem(null)}
           size="3xl"
           title={selectedItem.name}
-          description={`${isChemicalItem(selectedItem.category) ? "Chemical / Reagent Inventory Record" : "Laboratory Equipment & Technical Capacity"}`}
+          description={`${isChemicalItem(selectedItem.category, selectedItem.specifications) ? "Chemical / Reagent Inventory Record" : "Laboratory Equipment & Technical Capacity"}`}
         >
           <div className="space-y-5 max-h-[75vh] overflow-y-auto px-1">
             {/* Modal Image */}
@@ -620,12 +621,12 @@ export function EquipmentDirectoryClient({
               </span>
               <span
                 className={`px-3 py-1 rounded text-xs font-semibold ${
-                  isChemicalItem(selectedItem.category)
+                  isChemicalItem(selectedItem.category, selectedItem.specifications)
                     ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20"
                     : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
                 }`}
               >
-                {isChemicalItem(selectedItem.category) ? "Chemical & Reagent" : "Equipment & Instrument"}
+                {isChemicalItem(selectedItem.category, selectedItem.specifications) ? "Chemical & Reagent" : "Equipment & Instrument"}
               </span>
             </div>
 
@@ -642,7 +643,7 @@ export function EquipmentDirectoryClient({
             <div className="p-4 rounded-md border border-[var(--border)] bg-[var(--surface)] flex flex-col sm:flex-row items-center justify-between gap-3">
               <div className="text-xs">
                 <span className="font-bold block text-[var(--text-primary)]">
-                  Need to reserve this {isChemicalItem(selectedItem.category) ? "reagent" : "instrument"}?
+                  Need to reserve this {isChemicalItem(selectedItem.category, selectedItem.specifications) ? "reagent" : "instrument"}?
                 </span>
                 <span className="text-[var(--text-muted)]">
                   Contact the laboratory directory to schedule thesis or collaboration access.

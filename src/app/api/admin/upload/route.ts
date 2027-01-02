@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { promises as fs } from "fs";
 import path from "path";
 import crypto from "crypto";
-import sharp from "sharp";
+import sharp, { type Metadata } from "sharp";
 import { v2 as cloudinary, UploadApiResponse } from "cloudinary";
 import { db } from "@/lib/db";
 import { AuthError, requireRole } from "@/lib/auth-guard";
@@ -22,11 +22,18 @@ const MAX_RAW_FILE_SIZE = 12 * 1024 * 1024;
 // Strict allowlist of upload folders (prevents root writes or path traversal)
 const ALLOWED_FOLDERS = new Set([
   "activities",
+  "banners",
   "blog",
+  "branding",
+  "campus",
   "equipment",
+  "facilities",
   "gallery",
+  "innovations",
   "instruments",
+  "lab",
   "notices",
+  "pillars",
   "projects",
   "research",
   "research-areas",
@@ -182,25 +189,38 @@ export async function POST(req: Request) {
     const outputFilename = `${safeBaseName || "img"}-${Date.now()}-${uniqueSuffix}`;
 
     // Cap pixel count to prevent decompression bomb OOM attacks
-    const sharpInstance = sharp(inputBuffer, {
-      limitInputPixels: 25_000_000,
-      sequentialRead: true,
-      animated: false,
-    })
-      .rotate()
-      .resize({
-        width: 1800,
-        height: 1400,
-        fit: "inside",
-        withoutEnlargement: true,
+    let compressedBuffer: Buffer;
+    let metadata: Metadata;
+    try {
+      const sharpInstance = sharp(inputBuffer, {
+        limitInputPixels: 40_000_000,
+        sequentialRead: true,
+        animated: false,
       })
-      .webp({
-        quality: 82,
-        effort: 5,
-      });
+        .rotate()
+        .resize({
+          width: 1800,
+          height: 1400,
+          fit: "inside",
+          withoutEnlargement: true,
+        })
+        .webp({
+          quality: 84,
+          effort: 5,
+        });
 
-    const compressedBuffer = await sharpInstance.toBuffer();
-    const metadata = await sharp(compressedBuffer).metadata();
+      compressedBuffer = await sharpInstance.toBuffer();
+      metadata = await sharp(compressedBuffer).metadata();
+    } catch (sharpErr) {
+      console.error("Sharp image decode/optimization error:", sharpErr);
+      return NextResponse.json(
+        {
+          message:
+            "Could not process this image file. Please try a standard JPEG, PNG, or WebP photo.",
+        },
+        { status: 400 }
+      );
+    }
     const compressedSizeKb = Math.round(compressedBuffer.length / 1024);
     let publicUrl = "";
     let cloudPublicId = `local_${sanitizedFolder}_${outputFilename}`;
@@ -322,9 +342,10 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: error.message }, { status: error.statusCode });
     }
     console.error("Direct image upload error:", error);
-    return NextResponse.json(
-      { message: "Image upload and optimization failed." },
-      { status: 500 }
-    );
+    const detail =
+      error instanceof Error && error.message.startsWith("Supabase Storage")
+        ? error.message
+        : "Image upload and optimization failed.";
+    return NextResponse.json({ message: detail }, { status: 500 });
   }
 }

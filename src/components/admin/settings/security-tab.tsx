@@ -161,7 +161,7 @@ export function SecurityTab() {
             <Button
               type="submit"
               isLoading={saving}
-              className="min-h-[40px] gap-2 bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white"
+              className="min-h-[40px] gap-2 bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--btn-primary-fg,#ffffff)]"
             >
               <Lock className="w-4 h-4" />
               <span>Update Password</span>

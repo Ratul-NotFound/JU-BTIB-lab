@@ -70,13 +70,12 @@ export default async function EquipmentPage() {
           </div>
 
           <h1 className="text-3xl sm:text-4xl lg:text-6xl font-black font-sans tracking-tight text-[var(--text-primary)] leading-[1.12] sm:leading-[1.08]">
-            Laboratory Equipment & Chemical Directory
+            Lab Equipment &amp; Chemical Inventory
           </h1>
 
           <p className="text-xs sm:text-base lg:text-lg text-[var(--text-secondary)] leading-relaxed font-light">
-            Our facilities integrate benchtop and pilot-scale stirred-tank bioreactors, photobioreactor columns,
-            high-performance analytical suites, and standardized high-purity chemical reagent inventories
-            designed to support faculty investigations, thesis scholars, and industrial biotechnology translation.
+            Browse our benchtop and pilot-scale bioreactors, photobioreactors, analytical instruments,
+            and lab chemicals available for faculty, thesis students, and research partners.
           </p>
 
           {/* Capability Badges */}

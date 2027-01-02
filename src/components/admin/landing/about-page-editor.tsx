@@ -55,7 +55,7 @@ const FACILITY_ICON_OPTIONS = ABOUT_ICON_OPTIONS.filter((opt) =>
 );
 
 function normalizeMilestones(data?: AboutMilestonesSectionData | null): AboutMilestonesSectionData {
-  const source = data && data.items?.length ? data : DEFAULT_ABOUT_MILESTONES;
+  const source = data && Array.isArray(data.items) ? data : DEFAULT_ABOUT_MILESTONES;
   return {
     sectionTitle: source.sectionTitle || DEFAULT_ABOUT_MILESTONES.sectionTitle,
     sectionSubtitle: source.sectionSubtitle || DEFAULT_ABOUT_MILESTONES.sectionSubtitle,
@@ -70,7 +70,7 @@ function normalizeMilestones(data?: AboutMilestonesSectionData | null): AboutMil
 function normalizeAchievements(
   data?: AboutAchievementsSectionData | null
 ): AboutAchievementsSectionData {
-  const source = data && data.items?.length ? data : DEFAULT_ABOUT_ACHIEVEMENTS;
+  const source = data && Array.isArray(data.items) ? data : DEFAULT_ABOUT_ACHIEVEMENTS;
   return {
     sectionTitle: source.sectionTitle || DEFAULT_ABOUT_ACHIEVEMENTS.sectionTitle,
     sectionSubtitle: source.sectionSubtitle || DEFAULT_ABOUT_ACHIEVEMENTS.sectionSubtitle,
@@ -83,7 +83,7 @@ function normalizeAchievements(
 }
 
 function normalizeFacilities(data?: AboutFacilitiesSectionData | null): AboutFacilitiesSectionData {
-  const source = data && data.items?.length ? data : DEFAULT_ABOUT_FACILITIES;
+  const source = data && Array.isArray(data.items) ? data : DEFAULT_ABOUT_FACILITIES;
   return {
     sectionTitle: source.sectionTitle || DEFAULT_ABOUT_FACILITIES.sectionTitle,
     sectionSubtitle: source.sectionSubtitle || DEFAULT_ABOUT_FACILITIES.sectionSubtitle,
@@ -171,6 +171,23 @@ export function AboutPageEditor({
     milestonesDirty ||
     achievementsDirty ||
     facilitiesDirty;
+
+  const isDirtyRef = React.useRef(isDirty);
+  isDirtyRef.current = isDirty;
+
+  React.useEffect(() => {
+    if (isDirtyRef.current) return;
+    const next = buildBaseline();
+    setBaseline(next);
+    setAboutHeroImage(next.aboutHeroImage);
+    setHistory(next.history);
+    setMission(next.mission);
+    setVision(next.vision);
+    setAchievementsSummary(next.achievementsSummary);
+    setMilestones(next.milestones);
+    setAchievements(next.achievements);
+    setFacilities(next.facilities);
+  }, [buildBaseline]);
 
   React.useEffect(() => {
     onDirtyChange?.(isDirty);
@@ -509,7 +526,7 @@ export function AboutPageEditor({
               type="button"
               size="sm"
               onClick={addMilestone}
-              className="min-h-[36px] gap-1.5 text-xs bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white"
+              className="min-h-[36px] gap-1.5 text-xs bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--btn-primary-fg,#ffffff)]"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Add Milestone</span>
@@ -637,7 +654,7 @@ export function AboutPageEditor({
               type="button"
               size="sm"
               onClick={addAchievement}
-              className="min-h-[36px] gap-1.5 text-xs bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white"
+              className="min-h-[36px] gap-1.5 text-xs bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--btn-primary-fg,#ffffff)]"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Add Stat</span>
@@ -770,7 +787,7 @@ export function AboutPageEditor({
               type="button"
               size="sm"
               onClick={addFacility}
-              className="min-h-[36px] gap-1.5 text-xs bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white"
+              className="min-h-[36px] gap-1.5 text-xs bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--btn-primary-fg,#ffffff)]"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Add Facility</span>

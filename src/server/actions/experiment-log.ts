@@ -3,6 +3,7 @@
 import { db } from "@/lib/db";
 import { requireAuth, requireFacultyOrAdmin, requireActiveStudent } from "@/lib/auth-guard";
 import { formatActionError } from "@/lib/action-error";
+import { isChemicalItem } from "@/lib/equipment-utils";
 import { BookingStatus, Prisma, Role } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -41,9 +42,34 @@ export async function createExperimentLogAction(input: CreateLogInput) {
     }
 
     const validated = createLogSchema.parse(input);
-    const conductedDate = validated.dateConducted ? new Date(validated.dateConducted) : new Date();
+    const conductedDate = validated.dateConducted
+      ? /^\d{4}-\d{2}-\d{2}$/.test(validated.dateConducted)
+        ? new Date(`${validated.dateConducted}T12:00:00+06:00`)
+        : new Date(validated.dateConducted)
+      : new Date();
 
     const log = await db.$transaction(async (tx) => {
+      const equipment = await tx.equipment.findUnique({
+        where: { id: validated.equipmentId },
+        select: { id: true, category: true, published: true, specifications: true },
+      });
+
+      if (!equipment) {
+        throw new Error("Selected instrument was not found.");
+      }
+
+      if (
+        isChemicalItem(
+          equipment.category,
+          equipment.specifications as Record<string, unknown> | null
+        )
+      ) {
+        throw new Error("Chemicals and consumables cannot be logged as instrument runs.");
+      }
+
+      let linkedStudentProfileId: string | null = profile?.id || null;
+      let linkedFacultyProfileId: string | null = null;
+
       // Verify booking ownership, status, and instrument match if linked
       if (validated.bookingId) {
         const booking = await tx.equipmentBooking.findUnique({
@@ -66,17 +92,26 @@ export async function createExperimentLogAction(input: CreateLogInput) {
         if (booking.status === BookingStatus.CANCELLED) {
           throw new Error("Cannot attach an experiment log to a cancelled booking.");
         }
+        if (!isAdmin && booking.startTime > new Date(Date.now() + 5 * 60 * 1000)) {
+          throw new Error(
+            "You can record an experiment log once your reserved slot has started."
+          );
+        }
         if (booking.equipmentId !== validated.equipmentId) {
           throw new Error("Selected instrument does not match the linked booking.");
         }
         if (booking.experimentLog) {
           throw new Error("An experiment log has already been recorded for this booking.");
         }
+
+        linkedStudentProfileId = booking.studentProfileId ?? profile?.id ?? null;
+        linkedFacultyProfileId = booking.facultyProfileId ?? null;
       }
 
       const created = await tx.experimentLog.create({
         data: {
-          studentProfileId: profile?.id || null,
+          studentProfileId: linkedStudentProfileId,
+          loggedByFacultyId: linkedFacultyProfileId,
           loggedByUserId: user.id,
           bookingId: validated.bookingId || null,
           equipmentId: validated.equipmentId,
@@ -87,7 +122,7 @@ export async function createExperimentLogAction(input: CreateLogInput) {
           dateConducted: conductedDate,
         },
         include: {
-          equipment: { select: { name: true } },
+          equipment: { select: { name: true, category: true } },
         },
       });
 
@@ -213,6 +248,7 @@ export async function verifyExperimentLogAction(logId: string) {
     revalidatePath("/faculty/activity");
     revalidatePath("/faculty");
     revalidatePath("/portal/history");
+    revalidatePath("/admin/bookings");
     revalidatePath("/portal");
     revalidatePath("/admin");
 
@@ -385,6 +421,15 @@ export async function traceDepartmentExperimentLogsAction(options?: {
             user: { select: { name: true, email: true } },
             supervisor: { select: { user: { select: { name: true } } } },
           },
+        },
+        loggedByFaculty: {
+          select: {
+            designation: true,
+            user: { select: { name: true, email: true } },
+          },
+        },
+        loggedByUser: {
+          select: { name: true, email: true, role: true },
         },
         equipment: { select: { name: true, category: true } },
       },

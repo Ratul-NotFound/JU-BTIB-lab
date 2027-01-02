@@ -39,10 +39,9 @@ function normalizeLeadership(
     philosophy: source.philosophy || DEFAULT_FACULTY_LEADERSHIP.philosophy,
     quote: source.quote || DEFAULT_FACULTY_LEADERSHIP.quote,
     quoteAuthor: source.quoteAuthor || DEFAULT_FACULTY_LEADERSHIP.quoteAuthor || "",
-    supervisoryFields:
-      Array.isArray(source.supervisoryFields) && source.supervisoryFields.length > 0
-        ? source.supervisoryFields
-        : DEFAULT_FACULTY_LEADERSHIP.supervisoryFields,
+    supervisoryFields: Array.isArray(source.supervisoryFields)
+      ? source.supervisoryFields
+      : DEFAULT_FACULTY_LEADERSHIP.supervisoryFields,
   };
 }
 
@@ -67,6 +66,15 @@ export function LeadershipEditor({
     () => JSON.stringify(form) !== JSON.stringify(baseline),
     [form, baseline]
   );
+  const isDirtyRef = React.useRef(isDirty);
+  isDirtyRef.current = isDirty;
+
+  React.useEffect(() => {
+    if (isDirtyRef.current) return;
+    const next = normalizeLeadership(initialLeadership);
+    setBaseline(next);
+    setForm(next);
+  }, [initialLeadership]);
 
   React.useEffect(() => {
     onDirtyChange?.(isDirty);

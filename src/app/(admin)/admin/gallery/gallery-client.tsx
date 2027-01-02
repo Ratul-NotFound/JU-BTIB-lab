@@ -150,14 +150,18 @@ export function GalleryAdminClient({ initialAlbums }: { initialAlbums: GalleryAl
   const handleAddImage = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedAlbum) return;
+    if (!imageUrl.trim()) {
+      toast("Please upload or select a photo first", "error");
+      return;
+    }
 
     setImageSubmitting(true);
     try {
       await addGalleryImage({
         albumId: selectedAlbum.id,
-        url: imageUrl,
-        alt: imageAlt,
-        caption: imageCaption || null,
+        url: imageUrl.trim(),
+        alt: imageAlt.trim() || "Laboratory photo",
+        caption: imageCaption.trim() || null,
         order: selectedAlbum.images.length + 1,
       });
 
@@ -182,6 +186,13 @@ export function GalleryAdminClient({ initialAlbums }: { initialAlbums: GalleryAl
     try {
       await deleteGalleryImage(imageId);
       toast("Image deleted", "success");
+      setAlbums((prev) =>
+        prev.map((a) =>
+          selectedAlbum && a.id === selectedAlbum.id
+            ? { ...a, images: a.images.filter((img) => img.id !== imageId) }
+            : a
+        )
+      );
       if (selectedAlbum) {
         setSelectedAlbum({
           ...selectedAlbum,
@@ -465,7 +476,13 @@ export function GalleryAdminClient({ initialAlbums }: { initialAlbums: GalleryAl
             <MediaPicker
               label="Photo Upload (Auto-compressed to KB)"
               value={imageUrl}
-              onChange={setImageUrl}
+              onChange={(nextUrl) => {
+                setImageUrl(nextUrl);
+                if (nextUrl && !imageAlt.trim()) {
+                  const base = nextUrl.split("/").pop()?.replace(/\.[^/.]+$/, "").replace(/[-_]+/g, " ") || "";
+                  if (base) setImageAlt(base.slice(0, 120));
+                }
+              }}
               folder="gallery"
             />
           </div>

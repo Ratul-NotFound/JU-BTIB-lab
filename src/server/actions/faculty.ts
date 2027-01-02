@@ -24,6 +24,12 @@ function generateTemporaryPassword(): string {
   return `Btib!${crypto.randomBytes(9).toString("base64url")}`;
 }
 
+const nonEmptyDefault = (fallback: string, maxLen = 200) =>
+  z.preprocess(
+    (v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
+    z.string().trim().max(maxLen).default(fallback)
+  );
+
 const createFacultySchema = z.object({
   name: z.string().trim().min(2, "Name must be at least 2 characters").max(150),
   email: z.string().trim().email("Valid institutional email required").max(255),
@@ -31,11 +37,15 @@ const createFacultySchema = z.object({
     .string()
     .min(8, "Password must be at least 8 characters")
     .max(72, "Password cannot exceed 72 characters")
+    .refine(
+      (val) => Buffer.byteLength(val, "utf8") <= 72,
+      "Password cannot exceed 72 bytes"
+    )
     .optional()
     .or(z.literal("")),
-  designation: z.string().max(150).default("Professor"),
-  department: z.string().max(200).default("Department of Biotechnology & Genetic Engineering"),
-  institution: z.string().max(200).default("Jahangirnagar University"),
+  designation: nonEmptyDefault("Professor", 150),
+  department: nonEmptyDefault("Department of Biotechnology & Genetic Engineering"),
+  institution: nonEmptyDefault("Jahangirnagar University"),
   employeeId: z.string().max(64).optional(),
   phone: z.string().max(30).optional(),
   officeRoom: z.string().max(100).optional(),
@@ -309,7 +319,7 @@ export async function provisionFacultyFromTeamMemberAction(teamMemberId: string)
     const email = member.email.toLowerCase().trim();
     const existingUser = await db.user.findUnique({
       where: { email },
-      include: { facultyProfile: true },
+      include: { facultyProfile: true, studentProfile: true },
     });
 
     if (existingUser?.facultyProfile) {
@@ -319,13 +329,20 @@ export async function provisionFacultyFromTeamMemberAction(teamMemberId: string)
       };
     }
 
+    if (existingUser?.studentProfile?.status === AccountStatus.SUSPENDED) {
+      return {
+        success: false,
+        error:
+          "Cannot upgrade this account because its existing student profile is suspended. Reactivate or review the student account first.",
+      };
+    }
+
     const tempPassword = generateTemporaryPassword();
-    const passwordHash = await bcrypt.hash(tempPassword, 12);
-    let provisionedUserId: string;
+    let provisionedProfileId: string;
 
     if (existingUser) {
-      await db.$transaction(async (tx) => {
-        await tx.facultyProfile.create({
+      provisionedProfileId = await db.$transaction(async (tx) => {
+        const createdProfile = await tx.facultyProfile.create({
           data: {
             userId: existingUser.id,
             designation: member.title || "Professor",
@@ -341,29 +358,44 @@ export async function provisionFacultyFromTeamMemberAction(teamMemberId: string)
             data: { role: Role.FACULTY, tokenVersion: { increment: 1 } },
           });
         }
+        if (member.category !== MemberCategory.PI_FACULTY) {
+          await tx.teamMember.update({
+            where: { id: teamMemberId },
+            data: { category: MemberCategory.PI_FACULTY },
+          });
+        }
+        return createdProfile.id;
       });
-      provisionedUserId = existingUser.id;
     } else {
-      const created = await db.user.create({
-        data: {
-          email,
-          name: member.name,
-          passwordHash,
-          role: Role.FACULTY,
-          facultyProfile: {
-            create: {
-              designation: member.title || "Professor",
-              department: "Department of Biotechnology & Genetic Engineering",
-              institution: "Jahangirnagar University",
-              researchFocus:
-                member.bio || (member.interests && member.interests.join(", ")) || null,
-              status: AccountStatus.ACTIVE,
+      const passwordHash = await bcrypt.hash(tempPassword, 12);
+      provisionedProfileId = await db.$transaction(async (tx) => {
+        const created = await tx.user.create({
+          data: {
+            email,
+            name: member.name,
+            passwordHash,
+            role: Role.FACULTY,
+            facultyProfile: {
+              create: {
+                designation: member.title || "Professor",
+                department: "Department of Biotechnology & Genetic Engineering",
+                institution: "Jahangirnagar University",
+                researchFocus:
+                  member.bio || (member.interests && member.interests.join(", ")) || null,
+                status: AccountStatus.ACTIVE,
+              },
             },
           },
-        },
-        select: { id: true },
+          include: { facultyProfile: { select: { id: true } } },
+        });
+        if (member.category !== MemberCategory.PI_FACULTY) {
+          await tx.teamMember.update({
+            where: { id: teamMemberId },
+            data: { category: MemberCategory.PI_FACULTY },
+          });
+        }
+        return created.facultyProfile?.id || created.id;
       });
-      provisionedUserId = created.id;
     }
 
     await db.auditLog.create({
@@ -373,7 +405,7 @@ export async function provisionFacultyFromTeamMemberAction(teamMemberId: string)
         userEmail: adminUser.email,
         action: "CREATE",
         entity: "FacultyProfile",
-        entityId: provisionedUserId,
+        entityId: provisionedProfileId,
         details: {
           action: "PROVISION_FROM_TEAM",
           teamMemberId,
@@ -384,8 +416,10 @@ export async function provisionFacultyFromTeamMemberAction(teamMemberId: string)
     });
 
     invalidateCache(CACHE_TAGS.TEAM);
+    revalidatePath("/admin");
     revalidatePath("/admin/faculty");
     revalidatePath("/admin/team");
+    revalidatePath("/faculty/students");
     revalidatePath("/register");
 
     return {
@@ -503,17 +537,38 @@ export async function getFacultyDashboardDataAction() {
   try {
     const { user, facultyProfile } = await requireFacultyOrAdmin();
 
-    const facultyId = facultyProfile?.id;
+    // Super Admins always see lab-wide overview; Faculty see their own supervisees & bookings
+    const facultyId = user.role === Role.FACULTY ? facultyProfile?.id : undefined;
     if (!facultyId && user.role !== Role.SUPER_ADMIN) {
       return { success: false, error: "Faculty profile not found." };
     }
 
-    const [supervisedStudents, pendingStudents, recentBookings, pendingLogs] = await Promise.all([
+    const bookingScope = facultyId
+      ? {
+          OR: [
+            { studentProfile: { supervisorId: facultyId } },
+            { facultyProfileId: facultyId },
+          ],
+        }
+      : {};
+
+    const [
+      supervisedStudents,
+      totalStudentsCount,
+      pendingStudents,
+      recentBookings,
+      activeBookingsCount,
+      pendingLogs,
+      totalPendingLogsCount,
+    ] = await Promise.all([
       db.studentProfile.findMany({
         where: facultyId ? { supervisorId: facultyId } : {},
         include: { user: { select: { name: true, email: true } } },
         orderBy: { createdAt: "desc" },
         take: 100,
+      }),
+      db.studentProfile.count({
+        where: facultyId ? { supervisorId: facultyId } : {},
       }),
       db.studentProfile.count({
         where: {
@@ -522,13 +577,21 @@ export async function getFacultyDashboardDataAction() {
         },
       }),
       db.equipmentBooking.findMany({
-        where: facultyId ? { studentProfile: { supervisorId: facultyId } } : {},
+        where: bookingScope,
         include: {
           equipment: { select: { name: true, category: true } },
           studentProfile: { include: { user: { select: { name: true, email: true } } } },
+          facultyProfile: { include: { user: { select: { name: true, email: true } } } },
+          bookedByUser: { select: { name: true, email: true, role: true } },
         },
         orderBy: { startTime: "desc" },
         take: 10,
+      }),
+      db.equipmentBooking.count({
+        where: {
+          ...bookingScope,
+          status: { in: ["CONFIRMED", "IN_PROGRESS"] },
+        },
       }),
       db.experimentLog.findMany({
         where: {
@@ -537,10 +600,18 @@ export async function getFacultyDashboardDataAction() {
         },
         include: {
           studentProfile: { include: { user: { select: { name: true, email: true } } } },
+          loggedByFaculty: { include: { user: { select: { name: true, email: true } } } },
+          loggedByUser: { select: { name: true, email: true, role: true } },
           equipment: { select: { name: true } },
         },
         orderBy: { dateConducted: "desc" },
         take: 10,
+      }),
+      db.experimentLog.count({
+        where: {
+          verifiedAt: null,
+          ...(facultyId ? { studentProfile: { supervisorId: facultyId } } : {}),
+        },
       }),
     ]);
 
@@ -548,9 +619,12 @@ export async function getFacultyDashboardDataAction() {
       success: true,
       data: {
         supervisedStudents,
+        totalStudentsCount,
         pendingStudentsCount: pendingStudents,
         recentBookings,
+        activeBookingsCount,
         pendingLogs,
+        totalPendingLogsCount,
       },
     };
   } catch (error: unknown) {

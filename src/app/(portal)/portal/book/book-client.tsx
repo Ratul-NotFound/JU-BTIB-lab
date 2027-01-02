@@ -31,11 +31,21 @@ interface EquipmentOption {
 }
 
 function getLocalDateIso(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  const d = String(now.getDate()).padStart(2, "0");
+  // Always compute today's calendar date in Lab Time (Asia/Dhaka, UTC+6)
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Dhaka",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const y = parts.find((p) => p.type === "year")?.value || "2026";
+  const m = parts.find((p) => p.type === "month")?.value || "01";
+  const d = parts.find((p) => p.type === "day")?.value || "01";
   return `${y}-${m}-${d}`;
+}
+
+function toLabIso(dateStr: string, timeStr: string): string {
+  return new Date(`${dateStr}T${timeStr}:00+06:00`).toISOString();
 }
 
 export function BookEquipmentClient({ equipmentList }: { equipmentList: EquipmentOption[] }) {
@@ -64,11 +74,11 @@ export function BookEquipmentClient({ equipmentList }: { equipmentList: Equipmen
 
   const selectedEquipment = equipmentList.find((e) => e.id === selectedEquipmentId);
 
-  // Calculate duration in hours
+  // Calculate duration in hours (anchored to Asia/Dhaka +06:00)
   const plannedDurationHours = React.useMemo(() => {
     try {
-      const s = new Date(`${bookingDate}T${startTimeStr}:00`).getTime();
-      const e = new Date(`${bookingDate}T${endTimeStr}:00`).getTime();
+      const s = new Date(`${bookingDate}T${startTimeStr}:00+06:00`).getTime();
+      const e = new Date(`${bookingDate}T${endTimeStr}:00+06:00`).getTime();
       if (isNaN(s) || isNaN(e) || e <= s) return null;
       return Math.round(((e - s) / (1000 * 60 * 60)) * 10) / 10;
     } catch {
@@ -84,13 +94,12 @@ export function BookEquipmentClient({ equipmentList }: { equipmentList: Equipmen
     const timer = setTimeout(async () => {
       setChecking(true);
       try {
-        const startDate = new Date(`${bookingDate}T${startTimeStr}:00`);
-        const endDate = new Date(`${bookingDate}T${endTimeStr}:00`);
+        const startDate = new Date(`${bookingDate}T${startTimeStr}:00+06:00`);
+        const endDate = new Date(`${bookingDate}T${endTimeStr}:00+06:00`);
         if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
           setAvailabilityState({ checked: true, available: false, conflictMsg: "Invalid date or time selected." });
           return;
         }
-        // Always transmit explicit UTC ISO timestamps matching submission (fixes UTC+6 timezone split)
         const startIso = startDate.toISOString();
         const endIso = endDate.toISOString();
 
@@ -103,7 +112,7 @@ export function BookEquipmentClient({ equipmentList }: { equipmentList: Equipmen
         } else {
           const c = res.conflict;
           const msg = c
-            ? `Slot occupied by ${c.reserverName} (${new Date(c.startTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} - ${new Date(c.endTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}).`
+            ? `Slot occupied by ${c.reserverName} (${new Date(c.startTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Dhaka" })} - ${new Date(c.endTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Dhaka" })} BST).`
             : res.error || "Slot unavailable.";
           setAvailabilityState({ checked: true, available: false, conflictMsg: msg });
         }
@@ -130,8 +139,8 @@ export function BookEquipmentClient({ equipmentList }: { equipmentList: Equipmen
     try {
       const res = await autoBookEquipmentAction({
         equipmentId: selectedEquipmentId,
-        startTime: new Date(`${bookingDate}T${startTimeStr}:00`).toISOString(),
-        endTime: new Date(`${bookingDate}T${endTimeStr}:00`).toISOString(),
+        startTime: toLabIso(bookingDate, startTimeStr),
+        endTime: toLabIso(bookingDate, endTimeStr),
         purpose,
         samples,
         plannedConditions,

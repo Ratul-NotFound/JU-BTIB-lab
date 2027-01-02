@@ -35,6 +35,10 @@ export async function loginAction(formData: { email: string; password: string })
     return { success: true, destination, role: user?.role };
   } catch (error) {
     if (error instanceof NextAuthError) {
+      const causeMsg = (error as { cause?: { err?: { message?: string } } })?.cause?.err?.message;
+      if (causeMsg && causeMsg.startsWith("Your account has been suspended")) {
+        return { success: false, error: causeMsg };
+      }
       // Return uniform error message for credential & lockout failures to prevent user enumeration
       return {
         success: false,

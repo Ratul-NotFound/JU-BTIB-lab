@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
+import { requireAuth } from "@/lib/auth-guard";
 import { AccountStatus } from "@prisma/client";
 import { getPortalData } from "@/server/queries/portal";
 import {
@@ -27,17 +27,17 @@ export const metadata: Metadata = {
 };
 
 export default async function ScholarProfilePage() {
-  const session = await auth();
-
-  if (!session?.user) {
-    redirect("/login");
+  let verifiedUser;
+  try {
+    verifiedUser = await requireAuth();
+  } catch {
+    redirect("/login?expired=1");
   }
 
-  // portalData is already memoized in memory by PortalLayout (0ms duplicate cost)
-  const portalData = await getPortalData(session.user.id, session.user.email);
+  const portalData = await getPortalData(verifiedUser.id);
 
   if (!portalData) {
-    redirect("/login");
+    redirect("/login?expired=1");
   }
 
   const profile = portalData.studentProfile;
@@ -75,7 +75,7 @@ export default async function ScholarProfilePage() {
           </div>
 
           <h1 className="text-2xl sm:text-3xl font-black font-sans tracking-tight text-[var(--text-primary)]">
-            {session.user.name}
+            {verifiedUser.name || portalData.user.name || "Scholar"}
           </h1>
 
           <p className="text-xs sm:text-sm text-[var(--text-secondary)] font-light leading-relaxed">
@@ -142,7 +142,9 @@ export default async function ScholarProfilePage() {
 
             <div className="flex justify-between py-1.5">
               <span className="text-[var(--text-muted)] font-mono">Registered Email:</span>
-              <span className="text-[var(--text-primary)] truncate max-w-[200px]">{session.user.email}</span>
+              <span className="text-[var(--text-primary)] truncate max-w-[200px]">
+                {verifiedUser.email || portalData.user.email || ""}
+              </span>
             </div>
           </div>
         </div>
