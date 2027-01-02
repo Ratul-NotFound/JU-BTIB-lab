@@ -206,7 +206,7 @@ export default async function AdminDashboardPage() {
         <div>
           <div className="flex items-center gap-2">
             <SpecimenLabel code="CONSOLE / 2026" subtext="ACTIVE" />
-            <span className="text-xs font-mono text-[var(--bio-teal)]">
+            <span className="text-xs font-mono font-semibold text-[var(--admin-accent-blue)]">
               JAHANGIRNAGAR UNIVERSITY
             </span>
           </div>
@@ -222,7 +222,7 @@ export default async function AdminDashboardPage() {
           <Link
             href="/admin/settings"
             prefetch={false}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium border border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)] hover:bg-[var(--admin-ink)] hover:text-[var(--admin-ink-fg)] hover:border-[var(--admin-ink)] transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium border border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)] hover:border-[var(--brand-primary)] hover:text-[var(--brand-primary)] hover:bg-[var(--brand-primary-subtle)] transition-colors"
           >
             <Settings className="w-3.5 h-3.5" />
             <span>Site Settings</span>
@@ -230,7 +230,7 @@ export default async function AdminDashboardPage() {
           <Link
             href="/admin/audit-logs"
             prefetch={false}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium border border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)] hover:bg-[var(--admin-ink)] hover:text-[var(--admin-ink-fg)] hover:border-[var(--admin-ink)] transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium border border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)] hover:border-[var(--admin-accent-blue)] hover:text-[var(--admin-accent-blue)] hover:bg-blue-500/5 transition-colors"
           >
             <ShieldAlert className="w-3.5 h-3.5" />
             <span>Audit Trail</span>
@@ -247,21 +247,27 @@ export default async function AdminDashboardPage() {
               key={stat.title}
               href={stat.href}
               prefetch={false}
-              className={`p-5 rounded border bg-[var(--surface)] hover:border-[var(--admin-ink)] transition-all group flex flex-col justify-between ${
+              className={`p-5 rounded border bg-[var(--surface)] transition-all group flex flex-col justify-between ${
                 stat.highlight
-                  ? "border-[var(--admin-ink)] ring-1 ring-[var(--admin-ink)]/15"
-                  : "border-[var(--border)]"
+                  ? "border-rose-500/50 ring-1 ring-rose-500/20 hover:border-rose-600"
+                  : "border-[var(--border)] hover:border-[var(--brand-primary)]"
               }`}
             >
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <div className="w-8 h-8 rounded border border-[var(--border)] bg-[var(--surface-raised)] flex items-center justify-center text-[var(--text-secondary)] group-hover:bg-[var(--admin-ink)] group-hover:text-[var(--admin-ink-fg)] group-hover:border-[var(--admin-ink)] transition-colors">
+                  <div
+                    className={`w-8 h-8 rounded border flex items-center justify-center transition-colors ${
+                      stat.highlight
+                        ? "border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400 group-hover:bg-rose-600 group-hover:text-white group-hover:border-rose-600"
+                        : "border-[var(--border)] bg-[var(--surface-raised)] text-[var(--text-secondary)] group-hover:bg-[var(--brand-primary)] group-hover:text-white group-hover:border-[var(--brand-primary)]"
+                    }`}
+                  >
                     <Icon className="w-4 h-4" />
                   </div>
                   <span
                     className={
                       stat.highlight
-                        ? "px-2 py-0.5 rounded text-[9px] font-mono font-bold uppercase tracking-wider bg-[var(--admin-ink)] text-[var(--admin-ink-fg)]"
+                        ? "px-2 py-0.5 rounded text-[9px] font-mono font-bold uppercase tracking-wider bg-rose-600 text-white"
                         : "specimen-tag text-[9px]"
                     }
                   >
