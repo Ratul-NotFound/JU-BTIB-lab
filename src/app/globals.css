@@ -323,7 +323,7 @@ body {
 
 /* ==========================================================================
    Admin Console Monochrome Theme (Strictly Scoped to .admin-theme)
-   Obsidian Black Left Sidebar + Clean White Right Workspace + B&W Accents
+   Ash-Charcoal Left Sidebar + Clean White Right Workspace + B&W Accents
    ========================================================================== */
 .admin-theme {
   --background: #FAFAFA;
@@ -333,47 +333,47 @@ body {
   --border: #E4E4E7;
   --border-strong: #D4D4D8;
 
-  --text-primary: #09090B;
+  --text-primary: #18181B;
   --text-secondary: #3F3F46;
   --text-muted: #71717A;
 
-  --admin-ink: #09090B;
+  --admin-ink: #18181B;
   --admin-ink-hover: #27272A;
   --admin-ink-fg: #FFFFFF;
   --btn-primary-fg: #FFFFFF;
 
-  --brand-primary: #09090B;
+  --brand-primary: #18181B;
   --brand-primary-hover: #27272A;
-  --brand-primary-active: #18181B;
+  --brand-primary-active: #3F3F46;
   --brand-primary-light: #F4F4F5;
-  --brand-primary-subtle: rgba(9, 9, 11, 0.06);
-  --brand-primary-border: rgba(9, 9, 11, 0.22);
-  --brand-primary-glow: rgba(9, 9, 11, 0.14);
+  --brand-primary-subtle: rgba(24, 24, 27, 0.06);
+  --brand-primary-border: rgba(24, 24, 27, 0.22);
+  --brand-primary-glow: rgba(24, 24, 27, 0.14);
 
-  --bio-teal: #09090B;
+  --bio-teal: #18181B;
   --bio-teal-hover: #27272A;
   --bio-teal-muted: #F4F4F5;
-  --bio-cyan: #18181B;
+  --bio-cyan: #27272A;
   --bio-cyan-hover: #3F3F46;
-  --text-accent: #09090B;
-  --focus-ring: #09090B;
+  --text-accent: #18181B;
+  --focus-ring: #18181B;
 
-  /* Left Navigation Rail (Always Deep Obsidian Black) */
-  --admin-sidebar-bg: #09090B;
-  --admin-sidebar-border: #27272A;
-  --admin-sidebar-hover: #18181B;
-  --admin-sidebar-fg: #A1A1AA;
+  /* Left Navigation Rail (Soft Ash Black / Charcoal) */
+  --admin-sidebar-bg: #1F2024;
+  --admin-sidebar-border: #32343A;
+  --admin-sidebar-hover: #2C2E33;
+  --admin-sidebar-fg: #D4D4D8;
   --admin-sidebar-active-bg: #FFFFFF;
-  --admin-sidebar-active-fg: #09090B;
+  --admin-sidebar-active-fg: #18181B;
 }
 
 .dark .admin-theme {
-  --background: #0B0B0E;
-  --surface: #121216;
-  --surface-raised: #1C1C22;
-  --surface-muted: #27272A;
-  --border: #27272A;
-  --border-strong: #3F3F46;
+  --background: #111215;
+  --surface: #18191D;
+  --surface-raised: #222429;
+  --surface-muted: #2C2E35;
+  --border: #2E3036;
+  --border-strong: #3F424A;
 
   --text-primary: #FAFAFA;
   --text-secondary: #D4D4D8;
@@ -381,31 +381,31 @@ body {
 
   --admin-ink: #FAFAFA;
   --admin-ink-hover: #E4E4E7;
-  --admin-ink-fg: #09090B;
-  --btn-primary-fg: #09090B;
+  --admin-ink-fg: #18181B;
+  --btn-primary-fg: #18181B;
 
   --brand-primary: #FAFAFA;
   --brand-primary-hover: #E4E4E7;
   --brand-primary-active: #D4D4D8;
-  --brand-primary-light: #1C1C22;
+  --brand-primary-light: #222429;
   --brand-primary-subtle: rgba(250, 250, 250, 0.1);
   --brand-primary-border: rgba(250, 250, 250, 0.25);
   --brand-primary-glow: rgba(250, 250, 250, 0.16);
 
   --bio-teal: #FAFAFA;
   --bio-teal-hover: #E4E4E7;
-  --bio-teal-muted: #1C1C22;
+  --bio-teal-muted: #222429;
   --bio-cyan: #E4E4E7;
   --bio-cyan-hover: #D4D4D8;
   --text-accent: #FAFAFA;
   --focus-ring: #FAFAFA;
 
-  --admin-sidebar-bg: #050507;
-  --admin-sidebar-border: #27272A;
-  --admin-sidebar-hover: #141418;
-  --admin-sidebar-fg: #A1A1AA;
+  --admin-sidebar-bg: #1A1B1F;
+  --admin-sidebar-border: #2E3036;
+  --admin-sidebar-hover: #26282D;
+  --admin-sidebar-fg: #D4D4D8;
   --admin-sidebar-active-bg: #FFFFFF;
-  --admin-sidebar-active-fg: #09090B;
+  --admin-sidebar-active-fg: #18181B;
 }
 
 .admin-theme .specimen-tag {
